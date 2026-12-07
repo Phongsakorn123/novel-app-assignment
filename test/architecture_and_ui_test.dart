@@ -1,0 +1,282 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:novel_app/src/app/localization/AppLocalization.dart';
+import 'package:novel_app/src/core/error/AppErrorHandler.dart';
+import 'package:novel_app/src/features/bookshelf/ui/screens/BookshelfScreen.dart';
+import 'package:novel_app/src/features/bookshelf/viewmodel/BookshelfViewModel.dart';
+import 'package:novel_app/src/features/home/repositories/HomeRepositoryImpl.dart';
+import 'package:novel_app/src/features/home/ui/screens/HomeScreen.dart';
+import 'package:novel_app/src/features/reader/ChapterParser.dart';
+import 'package:novel_app/src/features/search/repositories/SearchRepositoryImpl.dart';
+import 'package:novel_app/src/features/search/consts/Constants.dart';
+import 'package:novel_app/src/features/search/SearchPage.dart';
+import 'package:novel_app/src/features/search/viewmodel/SearchViewModel.dart';
+import 'package:novel_app/src/features/settings/ui/screens/SettingsScreen.dart';
+import 'package:novel_app/src/features/settings/viewmodel/SettingsViewModel.dart';
+import 'package:novel_app/src/shared/data/dtos/NovelDto.dart';
+import 'package:novel_app/src/shared/data/dtos/NovelPageDto.dart';
+import 'package:novel_app/src/shared/domain/entities/Novel.dart';
+
+import 'helpers/DeferredSearchUseCase.dart';
+import 'helpers/FakeHomeService.dart';
+import 'helpers/FakePopularNovelsUseCase.dart';
+import 'helpers/FakeSearchService.dart';
+import 'helpers/MemoryAppLogger.dart';
+import 'helpers/MemoryStorage.dart';
+import 'helpers/SavedShelf.dart';
+
+void main() {
+  const book = Novel(
+    id: 1342,
+    title: 'Pride and Prejudice',
+    authors: ['Jane Austen'],
+    subjects: ['Romance'],
+    languages: ['en'],
+    downloadCount: 120,
+    textUrl: 'https://example.test/book.txt',
+  );
+
+  test('home repository caches pages and falls back to stale data', () async {
+    final storage = MemoryStorage();
+    final repo = HomeRepositoryImpl(
+      FakeHomeService(
+        firstPageNextUrl: '/books?page=2',
+        nextPageResults: [
+          NovelDto(
+            id: 204,
+            title: 'Emma',
+            authors: const ['Jane Austen'],
+            subjects: const ['Romance'],
+            languages: const ['en'],
+            downloadCount: 100,
+          ),
+        ],
+      ),
+      storage,
+    );
+    final firstPage = await repo.getPopular(topic: 'romance');
+    expect(firstPage.novels.single.title, 'Pride and Prejudice');
+    expect(firstPage.isStale, isFalse);
+    final nextPage = await repo.getPopular(
+      topic: 'romance',
+      nextUrl: firstPage.nextUrl,
+    );
+    expect(nextPage.novels.single.title, 'Emma');
+
+    final offlineRepo = HomeRepositoryImpl(
+      FakeHomeService(error: StateError('offline')),
+      storage,
+    );
+    final cachedPage = await offlineRepo.getPopular(topic: 'romance');
+    expect(cachedPage.isStale, isTrue);
+    expect(cachedPage.novels.map((novel) => novel.id), [1342, 204]);
+    expect(cachedPage.nextUrl, isNull);
+  });
+
+  test('home repository rethrows errors when there is no cache', () async {
+    final repo = HomeRepositoryImpl(
+      FakeHomeService(error: StateError('offline')),
+      MemoryStorage(),
+    );
+    await expectLater(repo.getPopular(), throwsA(isA<StateError>()));
+  });
+
+  test(
+    'search repository caches first pages and returns them offline',
+    () async {
+      final storage = MemoryStorage();
+      final onlineRepository = SearchRepositoryImpl(
+        FakeSearchService(
+          page: const NovelPageDto(
+            results: [
+              NovelDto(
+                id: 1342,
+                title: 'Pride and Prejudice',
+                authors: ['Jane Austen'],
+                subjects: ['Romance'],
+                languages: ['en'],
+                downloadCount: 120,
+              ),
+            ],
+            nextUrl: '/books?page=2',
+          ),
+        ),
+        storage,
+      );
+      final firstPage = await onlineRepository.search(
+        query: 'austen',
+        topic: 'romance',
+        sort: 'popular',
+      );
+      expect(firstPage.nextUrl, '/books?page=2');
+
+      final offlineRepository = SearchRepositoryImpl(
+        FakeSearchService(error: StateError('offline')),
+        storage,
+      );
+      final cachedPage = await offlineRepository.search(
+        query: 'austen',
+        topic: 'romance',
+        sort: 'popular',
+      );
+      expect(cachedPage.error, SearchFailure.showingCachedResults);
+      expect(cachedPage.novels.single.title, 'Pride and Prejudice');
+      expect(cachedPage.nextUrl, isNull);
+      await expectLater(
+        offlineRepository.search(
+          query: 'austen',
+          topic: 'romance',
+          sort: 'popular',
+          nextUrl: firstPage.nextUrl,
+        ),
+        throwsA(isA<StateError>()),
+      );
+    },
+  );
+
+  test('search repository rethrows errors without a cached result', () async {
+    final repository = SearchRepositoryImpl(
+      FakeSearchService(error: StateError('offline')),
+      MemoryStorage(),
+    );
+    await expectLater(
+      repository.search(query: 'austen', sort: 'popular'),
+      throwsA(isA<StateError>()),
+    );
+  });
+
+  test('chapter parser splits heading-based chapters', () {
+    final chapters = splitChapters(
+      'Preface\n\nCHAPTER I\nFirst chapter.\n\nCHAPTER II\nSecond chapter.',
+    );
+    expect(chapters, hasLength(2));
+    expect(chapters.first, contains('First chapter'));
+    expect(chapters.last, contains('Second chapter'));
+  });
+
+  test('a late search response cannot replace newer results', () async {
+    final useCase = DeferredSearchUseCase();
+    final viewModel = SearchViewModel(
+      useCase,
+      AppErrorHandler(MemoryAppLogger()),
+    );
+    addTearDown(viewModel.dispose);
+    viewModel.setQuery('old query');
+    final oldRequest = viewModel.search();
+    viewModel.setQuery('new query');
+    final newRequest = viewModel.search();
+    useCase.responses[1].complete(
+      SearchPage(
+        novels: [
+          const Novel(
+            id: 2,
+            title: 'New result',
+            authors: [],
+            subjects: [],
+            languages: [],
+            downloadCount: 0,
+          ),
+        ],
+      ),
+    );
+    await newRequest;
+    useCase.responses[0].complete(
+      SearchPage(
+        novels: [
+          const Novel(
+            id: 1,
+            title: 'Old result',
+            authors: [],
+            subjects: [],
+            languages: [],
+            downloadCount: 0,
+          ),
+        ],
+      ),
+    );
+    await oldRequest;
+    expect(viewModel.state.items.single.title, 'New result');
+  });
+
+  testWidgets('home screen shows popular books and genre controls', (
+    tester,
+  ) async {
+    final useCase = FakePopularNovelsUseCase(book);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalization.supportedLocales,
+        home: Scaffold(
+          body: HomeScreen(
+            useCase: useCase,
+            errorHandler: AppErrorHandler(MemoryAppLogger()),
+            shelf: const [],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('PAPERTRAIL'), findsNothing);
+    expect(find.text('Popular'), findsOneWidget);
+    expect(find.text('Pride and Prejudice'), findsOneWidget);
+    expect(find.text('Romance'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Mystery'));
+    await tester.pumpAndSettle();
+    expect(useCase.requestedTopics, [null]);
+    expect(find.text('No books found.'), findsOneWidget);
+  });
+
+  testWidgets('bookshelf screen renders saved offline books', (tester) async {
+    final viewModel = BookshelfViewModel(
+      SavedShelf(book),
+      AppErrorHandler(MemoryAppLogger()),
+    );
+    addTearDown(viewModel.dispose);
+    await viewModel.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalization.supportedLocales,
+        home: Scaffold(body: BookshelfScreen(viewModel: viewModel)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Pride and Prejudice'), findsOneWidget);
+    expect(find.text('1 saved book'), findsOneWidget);
+  });
+
+  testWidgets('changing language updates the app and persists the selection', (
+    tester,
+  ) async {
+    final storage = MemoryStorage();
+    final languageViewModel = AppLanguageViewModel(storage);
+    final settingsViewModel = SettingsViewModel(storage);
+    addTearDown(languageViewModel.dispose);
+    addTearDown(settingsViewModel.dispose);
+    await languageViewModel.load();
+    await settingsViewModel.load();
+    await tester.pumpWidget(
+      ListenableBuilder(
+        listenable: languageViewModel,
+        builder: (context, _) => MaterialApp(
+          locale: languageViewModel.state.locale,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalization.supportedLocales,
+          home: Scaffold(
+            body: SettingsScreen(
+              settingsViewModel: settingsViewModel,
+              languageViewModel: languageViewModel,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Settings'), findsOneWidget);
+    await tester.tap(find.text('ไทย'));
+    await tester.pumpAndSettle();
+    expect(find.text('การตั้งค่า'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(storage.values['app.language'], 'th');
+  });
+}

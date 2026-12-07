@@ -1,0 +1,134 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../app/localization/AppLocalization.dart';
+import '../../../../shared/domain/entities/Novel.dart';
+import '../../../../shared/widgets/NovelCover.dart';
+import '../../../reader/consts/Constants.dart';
+import '../../consts/Constants.dart';
+import 'ContinueReadingEmptyCard.dart';
+
+class ContinueReadingSection extends StatelessWidget {
+  const ContinueReadingSection({
+    super.key,
+    required this.shelf,
+    this.progress = const {},
+  });
+
+  final List<Novel> shelf;
+  final Map<int, double> progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalization.of(context)!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                l10n.continueReading,
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (shelf.isEmpty)
+          const ContinueReadingEmptyCard(
+            message: 'Start reading a book to see it here.',
+          )
+        else
+          SizedBox(
+            height: 94,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: shelf.length > HomeConstants.continueReadingLimit
+                  ? HomeConstants.continueReadingLimit
+                  : shelf.length,
+              separatorBuilder: (context, index) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final novel = shelf[index];
+                return SizedBox(
+                  width: 286,
+                  child: Material(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(15),
+                    child: InkWell(
+                      onTap: () =>
+                          context.push(ReaderConstants.location(novel.id)),
+                      borderRadius: BorderRadius.circular(15),
+                      child: Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Row(
+                          children: [
+                            NovelCover(novel: novel, width: 50, height: 72),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    novel.title == 'Untitled book'
+                                        ? l10n.untitledBook
+                                        : novel.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    novel.authors.isEmpty
+                                        ? l10n.unknownAuthor
+                                        : novel.author,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  SizedBox(
+                                    width: 72,
+                                    height: 4,
+                                    child: LinearProgressIndicator(
+                                      value: progress[novel.id] ?? 0,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.play_circle_fill_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 26,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
