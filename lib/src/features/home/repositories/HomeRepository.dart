@@ -1,5 +1,6 @@
-import '../HomePage.dart';
+import '../../../shared/repositories/NovelCacheLookup.dart';
+import '../models/HomePageModel.dart';
 
-abstract interface class HomeRepository {
-  Future<HomePage> getPopular({String? topic, String? nextUrl});
+abstract interface class HomeRepository implements NovelCacheLookup {
+  Future<HomePageModel> getPopular({String? topic, String? nextUrl});
 }

@@ -1,5 +1,6 @@
 import '../consts/Constants.dart';
-import '../ChapterParser.dart';
+import '../models/ChapterRange.dart';
+import '../models/ReaderFailure.dart';
 
 class ReaderState {
   const ReaderState({

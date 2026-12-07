@@ -3,14 +3,14 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/bookshelf/viewmodel/BookshelfViewModel.dart';
-import '../features/settings/consts/Constants.dart';
+import '../features/settings/models/AppThemeMode.dart';
 import '../features/settings/viewmodel/SettingsViewModel.dart';
 import 'di/AppDependencies.dart';
 import 'localization/AppLocalization.dart';
 import 'localization/AppLocalizationDelegate.dart';
-import 'localization/AppLanguageViewModel.dart';
 import 'router/AppRouter.dart';
 import 'theme/AppTheme.dart';
+import '../features/settings/viewmodel/AppLanguageViewModel.dart';
 
 class NovelApp extends StatefulWidget {
   const NovelApp({super.key, required this.dependencies});
@@ -23,10 +23,10 @@ class NovelApp extends StatefulWidget {
 
 class NovelAppState extends State<NovelApp> {
   late final AppLanguageViewModel _languageViewModel = AppLanguageViewModel(
-    widget.dependencies.keyValueStorage,
+    widget.dependencies.manageSettings,
   );
   late final SettingsViewModel _settingsViewModel = SettingsViewModel(
-    widget.dependencies.keyValueStorage,
+    widget.dependencies.manageSettings,
   );
   late final BookshelfViewModel _bookshelfViewModel = BookshelfViewModel(
     widget.dependencies.manageBookshelf,
@@ -70,7 +70,7 @@ class NovelAppState extends State<NovelApp> {
         AppThemeMode.light => ThemeMode.light,
         AppThemeMode.dark => ThemeMode.dark,
       },
-      locale: _languageViewModel.state.locale,
+      locale: Locale(_languageViewModel.languageCode),
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalization.supportedLocales,
       routerConfig: _router,

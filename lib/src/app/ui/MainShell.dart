@@ -8,7 +8,7 @@ import '../../features/settings/ui/screens/SettingsScreen.dart';
 import '../../features/settings/viewmodel/SettingsViewModel.dart';
 import '../di/AppDependencies.dart';
 import '../localization/AppLocalization.dart';
-import '../localization/AppLanguageViewModel.dart';
+import '../../features/settings/viewmodel/AppLanguageViewModel.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({

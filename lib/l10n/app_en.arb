@@ -36,6 +36,7 @@
   "classicGenre": "Classic",
   "downloadsCountOne": "{count} download",
   "downloadsCountOther": "{count} downloads",
+  "aboutBook": "About this book",
   "publicDomainBookDescription": "A public-domain book from Project Gutenberg.",
   "readNow": "Read now",
   "removeFromBookshelf": "Remove from bookshelf",

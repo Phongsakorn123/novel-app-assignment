@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/localization/AppLocalization.dart';
-import '../../consts/Constants.dart';
+import '../../models/SearchSort.dart';
+import '../../models/SearchTopic.dart';
 import '../../viewmodel/SearchState.dart';
 
 class SearchControls extends StatelessWidget {

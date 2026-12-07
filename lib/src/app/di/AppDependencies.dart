@@ -16,24 +16,23 @@ import '../../features/home/services/HomeServiceImpl.dart';
 import '../../features/home/usecases/GetPopularNovelsUseCase.dart';
 import '../../features/home/usecases/GetPopularNovelsUseCaseImpl.dart';
 import '../../features/home/viewmodel/HomeViewModel.dart';
-import '../../features/novel_detail/repositories/NovelDetailRepositoryImpl.dart';
-import '../../features/novel_detail/services/NovelDetailServiceImpl.dart';
-import '../../features/novel_detail/usecases/GetNovelDetailsUseCase.dart';
-import '../../features/novel_detail/usecases/GetNovelDetailsUseCaseImpl.dart';
 import '../../features/reader/repositories/ReaderRepositoryImpl.dart';
 import '../../features/reader/viewmodel/ReaderSessionCache.dart';
-import '../../features/reader/services/ReaderContentServiceImpl.dart';
-import '../../features/reader/services/ReadingProgressServiceImpl.dart';
-import '../../features/reader/usecases/GetReadingProgressUseCase.dart';
-import '../../features/reader/usecases/GetReadingProgressUseCaseImpl.dart';
-import '../../features/reader/usecases/LoadBookTextUseCase.dart';
-import '../../features/reader/usecases/LoadBookTextUseCaseImpl.dart';
-import '../../features/reader/usecases/SaveReadingProgressUseCase.dart';
-import '../../features/reader/usecases/SaveReadingProgressUseCaseImpl.dart';
+import '../../features/reader/services/ReaderServiceImpl.dart';
+import '../../features/reader/usecases/ReaderUseCases.dart';
+import '../../features/reader/usecases/ReaderUseCasesImpl.dart';
 import '../../features/search/repositories/SearchRepositoryImpl.dart';
 import '../../features/search/services/SearchServiceImpl.dart';
 import '../../features/search/usecases/SearchNovelsUseCase.dart';
 import '../../features/search/usecases/SearchNovelsUseCaseImpl.dart';
+import '../../features/settings/repositories/SettingsRepositoryImpl.dart';
+import '../../features/settings/services/SettingsServiceImpl.dart';
+import '../../features/settings/usecases/ManageSettingsUseCase.dart';
+import '../../features/settings/usecases/ManageSettingsUseCaseImpl.dart';
+import '../../shared/repositories/NovelRepositoryImpl.dart';
+import '../../shared/services/NovelLookupServiceImpl.dart';
+import '../../shared/usecases/GetNovelUseCase.dart';
+import '../../shared/usecases/GetNovelUseCaseImpl.dart';
 
 class AppDependencies {
   AppDependencies() {
@@ -43,22 +42,33 @@ class AppDependencies {
     apiClient = _dioApiClient;
     keyValueStorage = SharedPreferencesStorage();
     fileStorage = PathProviderFileStorage();
+
+    final settingsRepository = SettingsRepositoryImpl(
+      SettingsServiceImpl(keyValueStorage),
+    );
+    manageSettings = ManageSettingsUseCaseImpl(settingsRepository);
+
+    final readerRepository = ReaderRepositoryImpl(
+      ReaderServiceImpl(apiClient, fileStorage, keyValueStorage),
+    );
+    readerUseCases = ReaderUseCasesImpl(readerRepository);
+    readerSessionCache = ReaderSessionCache(capacity: 1);
+
     final homeRepository = HomeRepositoryImpl(
       HomeServiceImpl(apiClient),
       keyValueStorage,
     );
+    final novelRepository = NovelRepositoryImpl(
+      NovelLookupServiceImpl(apiClient),
+      homeRepository,
+    );
+    getNovel = GetNovelUseCaseImpl(novelRepository);
     getPopularNovels = GetPopularNovelsUseCaseImpl(homeRepository);
     homeViewModel = HomeViewModel(
       getPopularNovels,
       appErrorHandler,
-      shelf: const [],
-      storage: keyValueStorage,
+      readerUseCases: readerUseCases,
     );
-
-    final detailRepository = NovelDetailRepositoryImpl(
-      NovelDetailServiceImpl(apiClient),
-    );
-    getNovelDetails = GetNovelDetailsUseCaseImpl(detailRepository);
 
     final searchRepository = SearchRepositoryImpl(
       SearchServiceImpl(apiClient),
@@ -70,15 +80,6 @@ class AppDependencies {
       BookshelfServiceImpl(keyValueStorage),
     );
     manageBookshelf = ManageBookshelfUseCaseImpl(bookshelfRepository);
-
-    final readerRepository = ReaderRepositoryImpl(
-      ReaderContentServiceImpl(apiClient, fileStorage),
-      ReadingProgressServiceImpl(keyValueStorage),
-    );
-    loadBookText = LoadBookTextUseCaseImpl(readerRepository);
-    readerSessionCache = ReaderSessionCache(capacity: 1);
-    getReadingProgress = GetReadingProgressUseCaseImpl(readerRepository);
-    saveReadingProgress = SaveReadingProgressUseCaseImpl(readerRepository);
   }
 
   late final AppLogger appLogger;
@@ -89,13 +90,12 @@ class AppDependencies {
   late final FileStorage fileStorage;
   late final GetPopularNovelsUseCase getPopularNovels;
   late final HomeViewModel homeViewModel;
-  late final GetNovelDetailsUseCase getNovelDetails;
+  late final GetNovelUseCase getNovel;
   late final SearchNovelsUseCase searchNovels;
   late final ManageBookshelfUseCase manageBookshelf;
-  late final LoadBookTextUseCase loadBookText;
+  late final ReaderUseCases readerUseCases;
   late final ReaderSessionCache readerSessionCache;
-  late final GetReadingProgressUseCase getReadingProgress;
-  late final SaveReadingProgressUseCase saveReadingProgress;
+  late final ManageSettingsUseCase manageSettings;
 
   void dispose() {
     homeViewModel.dispose();

@@ -4,32 +4,46 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novel_app/src/app/localization/AppLocalization.dart';
 import 'package:novel_app/src/app/localization/AppLocalizationDelegate.dart';
-import 'package:novel_app/src/app/localization/AppLanguageViewModel.dart';
 import 'package:novel_app/src/core/error/AppErrorHandler.dart';
 import 'package:novel_app/src/features/bookshelf/ui/screens/BookshelfScreen.dart';
 import 'package:novel_app/src/features/bookshelf/viewmodel/BookshelfViewModel.dart';
 import 'package:novel_app/src/features/home/repositories/HomeRepositoryImpl.dart';
+import 'package:novel_app/src/features/home/models/HomePageModel.dart';
 import 'package:novel_app/src/features/home/ui/screens/HomeScreen.dart';
 import 'package:novel_app/src/features/home/viewmodel/HomeViewModel.dart';
-import 'package:novel_app/src/features/reader/ChapterParser.dart';
+import 'package:novel_app/src/features/reader/utils/ChapterParser.dart';
+import 'package:novel_app/src/features/reader/models/RecentReadingModel.dart';
+import 'package:novel_app/src/features/reader/repositories/ReaderRepositoryImpl.dart';
+import 'package:novel_app/src/features/reader/services/ReaderServiceImpl.dart';
+import 'package:novel_app/src/features/reader/usecases/ReaderUseCasesImpl.dart';
 import 'package:novel_app/src/features/search/repositories/SearchRepositoryImpl.dart';
-import 'package:novel_app/src/features/search/consts/Constants.dart';
-import 'package:novel_app/src/features/search/SearchPage.dart';
+import 'package:novel_app/src/features/search/models/SearchFailure.dart';
+import 'package:novel_app/src/features/search/models/SearchPageModel.dart';
 import 'package:novel_app/src/features/search/ui/widgets/SearchResults.dart';
 import 'package:novel_app/src/features/search/viewmodel/SearchState.dart';
 import 'package:novel_app/src/features/search/viewmodel/SearchViewModel.dart';
 import 'package:novel_app/src/features/settings/ui/screens/SettingsScreen.dart';
+import 'package:novel_app/src/features/settings/viewmodel/AppLanguageViewModel.dart';
+import 'package:novel_app/src/features/settings/repositories/SettingsRepositoryImpl.dart';
+import 'package:novel_app/src/features/settings/services/SettingsServiceImpl.dart';
+import 'package:novel_app/src/features/settings/usecases/ManageSettingsUseCaseImpl.dart';
 import 'package:novel_app/src/features/settings/viewmodel/SettingsViewModel.dart';
 import 'package:novel_app/src/shared/data/dtos/NovelDto.dart';
 import 'package:novel_app/src/shared/data/dtos/NovelPageDto.dart';
 import 'package:novel_app/src/shared/data/mappers/NovelStorageMapper.dart';
 import 'package:novel_app/src/shared/domain/entities/Novel.dart';
+import 'package:novel_app/src/shared/repositories/NovelRepositoryImpl.dart';
 
 import 'helpers/DeferredSearchUseCase.dart';
+import 'helpers/DeferredPopularNovelsUseCase.dart';
+import 'helpers/FakeApiClient.dart';
+import 'helpers/FakeRecentReadingsUseCase.dart';
 import 'helpers/FakeHomeService.dart';
+import 'helpers/FakeNovelLookupService.dart';
 import 'helpers/FakePopularNovelsUseCase.dart';
 import 'helpers/FakeSearchService.dart';
 import 'helpers/MemoryAppLogger.dart';
+import 'helpers/MemoryFileStorage.dart';
 import 'helpers/MemoryStorage.dart';
 import 'helpers/SavedShelf.dart';
 
@@ -89,20 +103,29 @@ void main() {
     await expectLater(repo.getPopular(), throwsA(isA<StateError>()));
   });
 
-  test('home view model loads recent reading history and progress', () async {
+  test('novel lookup falls back to the cached home list', () async {
     final storage = MemoryStorage()
-      ..values['reader.recent'] = jsonEncode([
-        {
-          'novel': NovelStorageMapper.toMap(book),
-          'chapter': 1,
-          'totalChapters': 4,
-        },
-      ]);
+      ..values['home_cache_all'] = jsonEncode([NovelStorageMapper.toMap(book)]);
+    final homeRepository = HomeRepositoryImpl(
+      FakeHomeService(error: StateError('offline')),
+      storage,
+    );
+    final novelRepository = NovelRepositoryImpl(
+      FakeNovelLookupService(error: StateError('offline')),
+      homeRepository,
+    );
+
+    expect((await novelRepository.getNovel(book.id)).id, book.id);
+  });
+
+  test('home view model loads recent reading history and progress', () async {
+    final recentReadings = FakeRecentReadingsUseCase([
+      RecentReadingModel(novel: book, chapter: 1, totalChapters: 4),
+    ]);
     final viewModel = HomeViewModel(
       FakePopularNovelsUseCase(book),
       AppErrorHandler(MemoryAppLogger()),
-      shelf: const [],
-      storage: storage,
+      readerUseCases: recentReadings,
     );
     addTearDown(viewModel.dispose);
 
@@ -110,6 +133,87 @@ void main() {
 
     expect(viewModel.continueReadingBooks.single.id, book.id);
     expect(viewModel.readingProgress[book.id], 0.5);
+  });
+
+  test('reading progress service reads and updates recent history', () async {
+    final storage = MemoryStorage()
+      ..values['reader.recent'] = jsonEncode([
+        {
+          'novelId': book.id,
+          'novel': NovelStorageMapper.toMap(book),
+          'chapter': 1,
+          'totalChapters': 4,
+        },
+      ]);
+    final service = ReaderServiceImpl(
+      FakeApiClient(),
+      MemoryFileStorage(),
+      storage,
+    );
+
+    final readings = await service.getRecentReadings();
+    expect(readings.single.novel.id, book.id);
+    expect(readings.single.progress, 0.5);
+
+    await service.saveRecentReading(
+      RecentReadingModel(novel: book, chapter: 2, totalChapters: 4),
+    );
+    final saved = jsonDecode(storage.values['reader.recent']!) as List;
+    expect(saved, hasLength(1));
+    expect(saved.single['chapter'], 2);
+  });
+
+  test(
+    'home filter applies across loaded pages without querying by topic',
+    () async {
+      const mysteryNovel = Novel(
+        id: 2,
+        title: 'Mystery novel',
+        authors: ['Author'],
+        subjects: ['Mystery'],
+        languages: ['en'],
+        downloadCount: 1,
+      );
+      final useCase = FakePopularNovelsUseCase(
+        book,
+        nextPageUrl: 'page-2',
+        nextPageNovel: mysteryNovel,
+      );
+      final viewModel = HomeViewModel(
+        useCase,
+        AppErrorHandler(MemoryAppLogger()),
+        readerUseCases: FakeRecentReadingsUseCase(),
+      );
+      addTearDown(viewModel.dispose);
+
+      await viewModel.refresh();
+      await viewModel.selectTopic('mystery');
+      expect(viewModel.state.collection?.novels, isEmpty);
+      await viewModel.loadMore();
+
+      expect(useCase.requestedTopics, [null, null]);
+      expect(useCase.requestedNextUrls, [null, 'page-2']);
+      expect(viewModel.state.collection?.novels.single.id, mysteryNovel.id);
+    },
+  );
+
+  test('late home response uses the currently selected local filter', () async {
+    final useCase = DeferredPopularNovelsUseCase();
+    final viewModel = HomeViewModel(
+      useCase,
+      AppErrorHandler(MemoryAppLogger()),
+      readerUseCases: FakeRecentReadingsUseCase(),
+    );
+    addTearDown(viewModel.dispose);
+
+    final load = viewModel.refresh();
+    await viewModel.selectTopic('mystery');
+    useCase.requests.single.complete(HomePageModel(novels: [book]));
+    await load;
+
+    expect(viewModel.state.topic, 'mystery');
+    expect(viewModel.state.collection?.novels, isEmpty);
+    expect(useCase.requestedTopics, [null]);
   });
 
   test(
@@ -185,6 +289,31 @@ void main() {
     expect(chapters.last, contains('Second chapter'));
   });
 
+  test(
+    'reader use cases prepare chapter ranges and text off the main thread',
+    () async {
+      const content =
+          'Preface\n\nCHAPTER I\nFirst chapter.\n\nCHAPTER II\nSecond chapter.';
+      final useCases = ReaderUseCasesImpl(
+        ReaderRepositoryImpl(
+          ReaderServiceImpl(
+            FakeApiClient(),
+            MemoryFileStorage(),
+            MemoryStorage(),
+          ),
+        ),
+      );
+
+      final chapters = await useCases.prepareChapters(content);
+
+      expect(chapters, hasLength(2));
+      expect(
+        await useCases.extractChapterText(content, chapters.last),
+        contains('Second chapter'),
+      );
+    },
+  );
+
   test('a late search response cannot replace newer results', () async {
     final useCase = DeferredSearchUseCase();
     final viewModel = SearchViewModel(
@@ -197,7 +326,7 @@ void main() {
     viewModel.setQuery('new query');
     final newRequest = viewModel.search();
     useCase.responses[1].complete(
-      SearchPage(
+      SearchPageModel(
         novels: [
           const Novel(
             id: 2,
@@ -212,7 +341,7 @@ void main() {
     );
     await newRequest;
     useCase.responses[0].complete(
-      SearchPage(
+      SearchPageModel(
         novels: [
           const Novel(
             id: 1,
@@ -243,7 +372,7 @@ void main() {
       final initialSearch = viewModel.search();
       expect(viewModel.state.loading, isTrue);
       useCase.responses.single.complete(
-        const SearchPage(novels: [], nextUrl: '/books?page=2'),
+        const SearchPageModel(novels: [], nextUrl: '/books?page=2'),
       );
       await initialSearch;
       expect(viewModel.state.hasSearched, isTrue);
@@ -343,7 +472,7 @@ void main() {
     final viewModel = HomeViewModel(
       useCase,
       AppErrorHandler(MemoryAppLogger()),
-      shelf: const [],
+      readerUseCases: FakeRecentReadingsUseCase(),
     );
     addTearDown(viewModel.dispose);
     await tester.pumpWidget(
@@ -387,8 +516,11 @@ void main() {
     tester,
   ) async {
     final storage = MemoryStorage();
-    final languageViewModel = AppLanguageViewModel(storage);
-    final settingsViewModel = SettingsViewModel(storage);
+    final settingsUseCase = ManageSettingsUseCaseImpl(
+      SettingsRepositoryImpl(SettingsServiceImpl(storage)),
+    );
+    final languageViewModel = AppLanguageViewModel(settingsUseCase);
+    final settingsViewModel = SettingsViewModel(settingsUseCase);
     addTearDown(languageViewModel.dispose);
     addTearDown(settingsViewModel.dispose);
     await languageViewModel.load();
@@ -397,7 +529,7 @@ void main() {
       ListenableBuilder(
         listenable: languageViewModel,
         builder: (context, _) => MaterialApp(
-          locale: languageViewModel.state.locale,
+          locale: Locale(languageViewModel.languageCode),
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalization.supportedLocales,
           home: Scaffold(

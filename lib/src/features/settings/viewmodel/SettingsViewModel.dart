@@ -1,12 +1,12 @@
 import 'package:flutter/foundation.dart';
 
-import '../../../core/storage/interfaces/KeyValueStorage.dart';
-import '../consts/Constants.dart';
+import '../models/AppThemeMode.dart';
+import '../usecases/ManageSettingsUseCase.dart';
 
 class SettingsViewModel extends ChangeNotifier {
-  SettingsViewModel(this._storage);
+  SettingsViewModel(this._settings);
 
-  final KeyValueStorage _storage;
+  final ManageSettingsUseCase _settings;
   AppThemeMode _state = AppThemeMode.system;
   int _changeVersion = 0;
 
@@ -16,11 +16,9 @@ class SettingsViewModel extends ChangeNotifier {
 
   Future<void> _load() async {
     final version = _changeVersion;
-    final storedValue = await _storage.readString(
-      SettingsConstants.themeStorageKey,
-    );
+    final mode = await _settings.getThemeMode();
     if (version != _changeVersion) return;
-    _state = AppThemeMode.fromStorage(storedValue);
+    _state = mode;
     notifyListeners();
   }
 
@@ -28,9 +26,6 @@ class SettingsViewModel extends ChangeNotifier {
     _changeVersion++;
     _state = mode;
     notifyListeners();
-    await _storage.writeString(
-      SettingsConstants.themeStorageKey,
-      '${mode.storageValue}',
-    );
+    await _settings.setThemeMode(mode);
   }
 }

@@ -13,6 +13,7 @@ class DioApiClient implements ApiClientInterface {
           Dio(
             BaseOptions(
               baseUrl: EnvConfig.apiBaseUrl,
+              headers: const {'User-Agent': 'Papertrail/1.0 (Flutter)'},
               connectTimeout: EnvConfig.connectTimeout,
               receiveTimeout: EnvConfig.receiveTimeout,
               sendTimeout: EnvConfig.receiveTimeout,

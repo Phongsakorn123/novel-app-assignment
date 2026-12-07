@@ -95,6 +95,7 @@ class AppLocalization {
   String get bookshelfEmpty => _text('bookshelfEmpty');
   String get bookDetails => _text('bookDetails');
   String get bookDetailsUnavailable => _text('bookDetailsUnavailable');
+  String get aboutBook => _text('aboutBook');
   String get unknownAuthor => _text('unknownAuthor');
   String get unknownLanguage => _text('unknownLanguage');
   String get classicGenre => _text('classicGenre');

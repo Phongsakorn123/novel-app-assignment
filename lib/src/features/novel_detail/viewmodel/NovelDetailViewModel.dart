@@ -2,19 +2,16 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/error/AppErrorHandler.dart';
 import '../../../shared/domain/entities/Novel.dart';
-import '../../home/usecases/GetPopularNovelsUseCase.dart';
-import '../usecases/GetNovelDetailsUseCase.dart';
+import '../../../shared/usecases/GetNovelUseCase.dart';
 
 class NovelDetailViewModel extends ChangeNotifier {
   NovelDetailViewModel(
-    this._getNovelDetails,
-    this._getPopularNovels,
+    this._getNovel,
     this._errorHandler, {
     Novel? initialNovel,
   }) : _novel = initialNovel;
 
-  final GetNovelDetailsUseCase _getNovelDetails;
-  final GetPopularNovelsUseCase _getPopularNovels;
+  final GetNovelUseCase _getNovel;
   final AppErrorHandler _errorHandler;
 
   Novel? _novel;
@@ -50,18 +47,6 @@ class NovelDetailViewModel extends ChangeNotifier {
     if (request != _request) return;
     _isLoading = false;
     _notify();
-  }
-
-  Future<Novel> _getNovel(int id) async {
-    try {
-      return await _getNovelDetails(id);
-    } catch (_) {
-      final page = await _getPopularNovels();
-      for (final novel in page.novels) {
-        if (novel.id == id) return novel;
-      }
-      throw StateError('Novel $id was not found in the popular list.');
-    }
   }
 
   void _notify() {

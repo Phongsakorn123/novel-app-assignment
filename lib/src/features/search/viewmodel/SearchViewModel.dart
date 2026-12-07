@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/error/AppErrorHandler.dart';
 import '../consts/Constants.dart';
+import '../models/SearchFailure.dart';
+import '../models/SearchSort.dart';
+import '../models/SearchTopic.dart';
 import '../usecases/SearchNovelsUseCase.dart';
 import 'SearchState.dart';
 

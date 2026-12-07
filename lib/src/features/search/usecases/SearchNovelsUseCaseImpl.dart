@@ -1,5 +1,5 @@
 import '../repositories/SearchRepository.dart';
-import '../SearchPage.dart';
+import '../models/SearchPageModel.dart';
 import 'SearchNovelsUseCase.dart';
 
 class SearchNovelsUseCaseImpl implements SearchNovelsUseCase {
@@ -8,7 +8,7 @@ class SearchNovelsUseCaseImpl implements SearchNovelsUseCase {
   final SearchRepository _repository;
 
   @override
-  Future<SearchPage> call({
+  Future<SearchPageModel> call({
     required String query,
     String? topic,
     required String sort,

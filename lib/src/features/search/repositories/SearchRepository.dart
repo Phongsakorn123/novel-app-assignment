@@ -1,7 +1,7 @@
-import '../SearchPage.dart';
+import '../models/SearchPageModel.dart';
 
 abstract interface class SearchRepository {
-  Future<SearchPage> search({
+  Future<SearchPageModel> search({
     required String query,
     String? topic,
     required String sort,

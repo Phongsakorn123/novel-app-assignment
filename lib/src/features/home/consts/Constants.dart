@@ -1,14 +1,23 @@
-enum HomeGenre {
-  all(null),
-  romance('romance'),
-  mystery('mystery'),
-  adventure('adventure'),
-  fantasy('fantasy'),
-  history('history');
+import '../../../shared/domain/entities/Novel.dart';
 
-  const HomeGenre(this.topic);
+enum HomeGenre {
+  all(null, []),
+  romance('romance', ['romance', 'love stor']),
+  mystery('mystery', ['mystery', 'detective', 'crime']),
+  adventure('adventure', ['adventure']),
+  fantasy('fantasy', ['fantasy', 'fairy tale', 'magic']),
+  history('history', ['history', 'historical']);
+
+  const HomeGenre(this.topic, this.terms);
 
   final String? topic;
+  final List<String> terms;
+
+  bool includes(Novel novel) =>
+      this == HomeGenre.all ||
+      novel.subjects.any(
+        (subject) => terms.any(subject.toLowerCase().contains),
+      );
 }
 
 abstract final class HomeConstants {
@@ -21,11 +30,4 @@ abstract final class HomeConstants {
   static const topicParameter = 'topic';
   static const loadMoreExtentThreshold = 100.0;
   static const continueReadingLimit = 4;
-  static const topicFilterTerms = <String, List<String>>{
-    'romance': ['romance', 'love stor'],
-    'mystery': ['mystery', 'detective', 'crime'],
-    'adventure': ['adventure'],
-    'fantasy': ['fantasy', 'fairy tale', 'magic'],
-    'history': ['history', 'historical'],
-  };
 }

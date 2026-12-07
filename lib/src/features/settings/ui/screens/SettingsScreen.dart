@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/localization/AppLocalization.dart';
-import '../../../../app/localization/AppLanguageViewModel.dart';
-import '../../consts/Constants.dart';
+import '../../models/AppLanguage.dart';
+import '../../models/AppThemeMode.dart';
+import '../../viewmodel/AppLanguageViewModel.dart';
 import '../../viewmodel/SettingsViewModel.dart';
 
 class SettingsScreen extends StatelessWidget {

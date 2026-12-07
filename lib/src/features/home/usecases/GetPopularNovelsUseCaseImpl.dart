@@ -1,4 +1,4 @@
-import '../HomePage.dart';
+import '../models/HomePageModel.dart';
 import '../repositories/HomeRepository.dart';
 import 'GetPopularNovelsUseCase.dart';
 
@@ -8,6 +8,6 @@ class GetPopularNovelsUseCaseImpl implements GetPopularNovelsUseCase {
   final HomeRepository _repository;
 
   @override
-  Future<HomePage> call({String? topic, String? nextUrl}) =>
+  Future<HomePageModel> call({String? topic, String? nextUrl}) =>
       _repository.getPopular(topic: topic, nextUrl: nextUrl);
 }

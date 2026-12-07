@@ -11,7 +11,7 @@ import '../../features/reader/ui/screens/ReaderScreen.dart';
 import '../../features/reader/viewmodel/ReaderViewModel.dart';
 import '../di/AppDependencies.dart';
 import 'AppRouteObserver.dart';
-import '../localization/AppLanguageViewModel.dart';
+import '../../features/settings/viewmodel/AppLanguageViewModel.dart';
 import '../ui/MainShell.dart';
 import '../../features/settings/viewmodel/SettingsViewModel.dart';
 
@@ -41,8 +41,7 @@ GoRouter createAppRouter({
         return NovelDetailScreen(
           id: id,
           viewModel: NovelDetailViewModel(
-            dependencies.getNovelDetails,
-            dependencies.getPopularNovels,
+            dependencies.getNovel,
             dependencies.appErrorHandler,
             initialNovel: initialNovel,
           ),
@@ -63,13 +62,8 @@ GoRouter createAppRouter({
         return ReaderScreen(
           id: id,
           viewModel: ReaderViewModel(
-            loadBookText: dependencies.loadBookText,
-            getNovelDetails: dependencies.getNovelDetails,
-            getPopularNovels: dependencies.getPopularNovels,
-            getReadingProgress: dependencies.getReadingProgress,
-            saveReadingProgress: dependencies.saveReadingProgress,
-            bookshelf: bookshelf,
-            storage: dependencies.keyValueStorage,
+            useCases: dependencies.readerUseCases,
+            getNovel: dependencies.getNovel,
             errorHandler: dependencies.appErrorHandler,
             sessionCache: dependencies.readerSessionCache,
             initialNovel: initialNovel,

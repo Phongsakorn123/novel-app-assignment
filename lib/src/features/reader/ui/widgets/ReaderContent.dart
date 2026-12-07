@@ -23,17 +23,37 @@ class ReaderContent extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     children: [
       Expanded(
-        child: SelectionArea(
-          child: SingleChildScrollView(
-            key: ValueKey(state.chapter),
-            padding: const EdgeInsets.fromLTRB(24, 18, 24, 36),
-            child: Text(
-              state.chapterText,
-              style: TextStyle(
-                fontSize: state.fontSize,
-                height: 1.75,
-                color: foreground,
-                fontFamily: state.nightMode ? 'serif' : null,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            final isAdvancingPastBottom = switch (notification) {
+              OverscrollNotification(:final metrics, :final overscroll) =>
+                metrics.axis == Axis.vertical && overscroll > 0,
+              ScrollUpdateNotification(:final metrics, :final scrollDelta) =>
+                metrics.axis == Axis.vertical &&
+                    (scrollDelta ?? 0) > 0 &&
+                    metrics.extentAfter <= 0,
+              _ => false,
+            };
+            if (isAdvancingPastBottom &&
+                !state.loading &&
+                state.chapter + 1 < state.chapters.length) {
+              onChapterChanged(state.chapter + 1);
+            }
+            return false;
+          },
+          child: SelectionArea(
+            child: SingleChildScrollView(
+              key: ValueKey(state.chapter),
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(24, 18, 24, 36),
+              child: Text(
+                state.chapterText,
+                style: TextStyle(
+                  fontSize: state.fontSize,
+                  height: 1.75,
+                  color: foreground,
+                  fontFamily: state.nightMode ? 'serif' : null,
+                ),
               ),
             ),
           ),

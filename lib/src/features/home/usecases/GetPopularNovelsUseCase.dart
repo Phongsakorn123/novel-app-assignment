@@ -1,5 +1,5 @@
-import '../HomePage.dart';
+import '../models/HomePageModel.dart';
 
 abstract interface class GetPopularNovelsUseCase {
-  Future<HomePage> call({String? topic, String? nextUrl});
+  Future<HomePageModel> call({String? topic, String? nextUrl});
 }

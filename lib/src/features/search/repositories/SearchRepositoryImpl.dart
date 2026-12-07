@@ -5,8 +5,8 @@ import '../../../shared/data/dtos/NovelPageDto.dart';
 import '../../../shared/data/mappers/NovelMapper.dart';
 import '../../../shared/data/mappers/NovelStorageMapper.dart';
 import '../../../shared/domain/entities/Novel.dart';
-import '../SearchPage.dart';
-import '../consts/Constants.dart';
+import '../models/SearchFailure.dart';
+import '../models/SearchPageModel.dart';
 import 'SearchRepository.dart';
 import '../services/SearchService.dart';
 
@@ -19,7 +19,7 @@ class SearchRepositoryImpl implements SearchRepository {
       'search_cache_${Uri.encodeComponent('${query.trim().toLowerCase()}|${topic ?? ''}|$sort')}';
 
   @override
-  Future<SearchPage> search({
+  Future<SearchPageModel> search({
     required String query,
     String? topic,
     required String sort,
@@ -37,7 +37,7 @@ class SearchRepositoryImpl implements SearchRepository {
       if (nextUrl != null) rethrow;
       final cached = await _getCached(query: query, topic: topic, sort: sort);
       if (cached == null) Error.throwWithStackTrace(error, stackTrace);
-      return SearchPage(
+      return SearchPageModel(
         novels: cached,
         error: SearchFailure.showingCachedResults,
       );
@@ -49,7 +49,7 @@ class SearchRepositoryImpl implements SearchRepository {
     if (nextUrl == null) {
       await _cache(query: query, topic: topic, sort: sort, novels: novels);
     }
-    return SearchPage(novels: novels, nextUrl: page.nextUrl);
+    return SearchPageModel(novels: novels, nextUrl: page.nextUrl);
   }
 
   Future<List<Novel>?> _getCached({

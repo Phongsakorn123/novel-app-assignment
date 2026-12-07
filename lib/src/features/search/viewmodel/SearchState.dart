@@ -1,5 +1,7 @@
 import '../../../shared/domain/entities/Novel.dart';
-import '../consts/Constants.dart';
+import '../models/SearchFailure.dart';
+import '../models/SearchSort.dart';
+import '../models/SearchTopic.dart';
 
 class SearchState {
   const SearchState({

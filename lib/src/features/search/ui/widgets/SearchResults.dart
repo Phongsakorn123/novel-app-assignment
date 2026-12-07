@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/localization/AppLocalization.dart';
 import '../../../../shared/widgets/NovelTile.dart';
-import '../../consts/Constants.dart';
+import '../../models/SearchFailure.dart';
 import '../../viewmodel/SearchState.dart';
 
 class SearchResults {

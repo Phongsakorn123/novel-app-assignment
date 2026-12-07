@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/localization/AppLocalization.dart';
-import '../../ChapterParser.dart';
+import '../../models/ChapterRange.dart';
 import '../../viewmodel/ReaderViewModel.dart';
 import '../widgets/ReaderContent.dart';
 import '../widgets/ReaderError.dart';
@@ -53,12 +53,21 @@ class ReaderScreenState extends State<ReaderScreen> {
         final foreground = state.nightMode
             ? Colors.white
             : Theme.of(context).colorScheme.onSurface;
+        final chapterLabel = state.chapters.isEmpty
+            ? l10n.readerChapter(state.chapter + 1)
+            : l10n.readerChapterOf(state.chapter + 1, state.chapters.length);
         return Scaffold(
           backgroundColor: background,
           appBar: AppBar(
+            centerTitle: false,
+            titleSpacing: 22,
             backgroundColor: background,
             title: Text(
-              l10n.readerChapterOf(state.chapter + 1, state.chapters.length),
+              chapterLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w800),
             ),
             actions: [
               PopupMenuButton<int>(

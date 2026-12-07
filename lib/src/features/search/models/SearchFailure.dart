@@ -1,0 +1,1 @@
+enum SearchFailure { unavailable, showingCachedResults }

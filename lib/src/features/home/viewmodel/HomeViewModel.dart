@@ -1,16 +1,14 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
 import '../../../core/error/AppErrorHandler.dart';
 import '../../../core/error/AppException.dart';
-import '../../../core/storage/interfaces/KeyValueStorage.dart';
-import '../../../shared/data/mappers/NovelStorageMapper.dart';
 import '../../../shared/domain/entities/Novel.dart';
-import '../HomePage.dart';
-import '../usecases/GetPopularNovelsUseCase.dart';
 import '../consts/Constants.dart';
+import '../models/HomePageModel.dart';
+import '../usecases/GetPopularNovelsUseCase.dart';
+import '../../reader/usecases/ReaderUseCases.dart';
 import 'HomeCollection.dart';
 import 'HomeState.dart';
 
@@ -18,14 +16,12 @@ class HomeViewModel extends ChangeNotifier {
   HomeViewModel(
     this._getPopularNovels,
     this._errorHandler, {
-    required this.shelf,
-    this.storage,
+    required this.readerUseCases,
   });
 
   final GetPopularNovelsUseCase _getPopularNovels;
+  final ReaderUseCases readerUseCases;
   final AppErrorHandler _errorHandler;
-  final List<Novel> shelf;
-  final KeyValueStorage? storage;
 
   HomeState _state = const HomeState();
   List<Novel> _recentlyRead = const [];
@@ -35,16 +31,16 @@ class HomeViewModel extends ChangeNotifier {
 
   HomeState get state => _state;
   List<HomeGenre> get genres => HomeGenre.values;
-  List<Novel> get continueReadingBooks =>
-      storage == null ? shelf : _recentlyRead;
+  List<Novel> get continueReadingBooks => _recentlyRead;
   bool get isLoadingRecentReadings =>
-      storage != null && _isLoadingRecentReadings && !_hasLoadedRecentReadings;
+      _isLoadingRecentReadings && !_hasLoadedRecentReadings;
   Map<int, double> get readingProgress => Map.unmodifiable(_readingProgress);
 
   int _requestGeneration = 0;
   bool _disposed = false;
   final List<Novel> _loadedNovels = [];
   String? _nextUrl;
+  bool _paginationKnown = true;
 
   @override
   void dispose() {
@@ -59,47 +55,30 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   Future<void> loadRecentReadings() async {
-    final recentReadStorage = storage;
-    if (recentReadStorage == null) return;
     if (_isLoadingRecentReadings) return;
 
     _isLoadingRecentReadings = true;
     if (!_hasLoadedRecentReadings && !_disposed) notifyListeners();
 
     try {
-      final raw = await recentReadStorage.readString('reader.recent');
+      final readings = await readerUseCases.getRecentReadings();
       if (_disposed) return;
-
-      if (raw == null) {
-        _recentlyRead = const [];
-        _readingProgress.clear();
-      } else {
-        final entries = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
-        final novels = <Novel>[];
-        final progress = <int, double>{};
-        for (final entry in entries) {
-          final novelMap = Map<String, Object?>.from(entry['novel'] as Map);
-          final novel = NovelStorageMapper.fromMap(novelMap);
-          novels.add(novel);
-          final total = (entry['totalChapters'] as num?)?.toInt() ?? 0;
-          final chapter = (entry['chapter'] as num?)?.toInt() ?? 0;
-          progress[novel.id] = total == 0
-              ? 0
-              : ((chapter + 1) / total).clamp(0, 1).toDouble();
-        }
-        _recentlyRead = novels;
-        _readingProgress
-          ..clear()
-          ..addAll(progress);
-      }
+      _recentlyRead = readings
+          .map((reading) => reading.novel)
+          .toList(growable: false);
+      _readingProgress
+        ..clear()
+        ..addEntries(
+          readings.map(
+            (reading) => MapEntry(reading.novel.id, reading.progress),
+          ),
+        );
     } catch (error, stackTrace) {
       _errorHandler.handle(
         error,
         stackTrace,
         operation: 'Home.loadRecentReadings',
       );
-      _recentlyRead = const [];
-      _readingProgress.clear();
     } finally {
       _isLoadingRecentReadings = false;
       _hasLoadedRecentReadings = true;
@@ -114,19 +93,26 @@ class HomeViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void selectTopic(String? topic) {
-    if (topic == _state.topic) return;
-    final collection = _state.collection;
+  Future<void> selectTopic(String? topic) {
+    if (topic == state.topic) return Future<void>.value();
+    final collection = state.collection;
     _setState(
       HomeState(
         topic: topic,
         collection: collection == null
             ? null
-            : _filterCollection(collection, topic),
-        error: collection == null ? _state.error : null,
-        isLoading: collection == null && _state.isLoading,
+            : _filteredCollection(
+                topic: topic,
+                isStale: collection.isStale,
+                hasMore: collection.hasMore,
+                isLoadingMore: collection.isLoadingMore,
+                loadMoreFailed: collection.loadMoreFailed,
+              ),
+        error: collection == null ? state.error : null,
+        isLoading: state.isLoading,
       ),
     );
+    return Future<void>.value();
   }
 
   Future<void> refresh() => _load();
@@ -150,21 +136,24 @@ class HomeViewModel extends ChangeNotifier {
     final requestGeneration = ++_requestGeneration;
     _loadedNovels.clear();
     _nextUrl = null;
+    _paginationKnown = false;
     _setState(HomeState(topic: state.topic));
     return requestGeneration;
   }
 
-  void _completeInitialLoad(HomePage page) {
-    _loadedNovels.addAll(page.novels);
+  void _completeInitialLoad(HomePageModel page) {
+    _loadedNovels
+      ..clear()
+      ..addAll(page.novels);
     _nextUrl = page.nextUrl;
+    _paginationKnown = page.paginationKnown;
     _setState(
       HomeState(
         topic: state.topic,
         collection: _filteredCollection(
-          page.novels,
           topic: state.topic,
           isStale: page.isStale,
-          hasMore: _nextUrl != null,
+          hasMore: _nextUrl != null || !_paginationKnown,
         ),
         isLoading: false,
       ),
@@ -204,12 +193,46 @@ class HomeViewModel extends ChangeNotifier {
     _startLoadingMore(collection);
 
     final nextUrl = _nextUrl;
-    if (nextUrl == null) {
+    if (nextUrl == null && _paginationKnown) {
       _restoreCollectionAfterMissingNextUrl(collection);
       return;
     }
 
     try {
+      if (nextUrl == null && !_paginationKnown) {
+        final firstPage = await _getPopularNovels();
+        if (!_isCurrentRequest(requestGeneration)) return;
+        if (firstPage.isStale || !firstPage.paginationKnown) {
+          _failLoadMore(collection.isStale);
+          return;
+        }
+
+        _loadedNovels
+          ..clear()
+          ..addAll(firstPage.novels);
+        _nextUrl = firstPage.nextUrl;
+        _paginationKnown = firstPage.paginationKnown;
+        if (_nextUrl == null) {
+          _setState(
+            HomeState(
+              topic: state.topic,
+              collection: _filteredCollection(
+                topic: state.topic,
+                isStale: false,
+                hasMore: false,
+              ),
+              isLoading: false,
+            ),
+          );
+          return;
+        }
+
+        final nextPage = await _getPopularNovels(nextUrl: _nextUrl);
+        if (!_isCurrentRequest(requestGeneration)) return;
+        _completeLoadMore(nextPage, false);
+        return;
+      }
+
       final page = await _getPopularNovels(nextUrl: nextUrl);
       if (!_isCurrentRequest(requestGeneration)) return;
       _completeLoadMore(page, collection.isStale);
@@ -225,7 +248,6 @@ class HomeViewModel extends ChangeNotifier {
       HomeState(
         topic: state.topic,
         collection: _filteredCollection(
-          _loadedNovels,
           topic: state.topic,
           isStale: collection.isStale,
         ),
@@ -234,17 +256,17 @@ class HomeViewModel extends ChangeNotifier {
     );
   }
 
-  void _completeLoadMore(HomePage page, bool isStale) {
+  void _completeLoadMore(HomePageModel page, bool isStale) {
     _loadedNovels.addAll(page.novels);
     _nextUrl = page.nextUrl;
+    _paginationKnown = page.paginationKnown;
     _setState(
       HomeState(
         topic: state.topic,
         collection: _filteredCollection(
-          _loadedNovels,
           topic: state.topic,
           isStale: isStale,
-          hasMore: _nextUrl != null,
+          hasMore: _nextUrl != null || !_paginationKnown,
         ),
         isLoading: false,
       ),
@@ -256,7 +278,6 @@ class HomeViewModel extends ChangeNotifier {
       HomeState(
         topic: state.topic,
         collection: _filteredCollection(
-          _loadedNovels,
           topic: state.topic,
           isStale: isStale,
           hasMore: true,
@@ -267,41 +288,23 @@ class HomeViewModel extends ChangeNotifier {
     );
   }
 
-  HomeCollection _filterCollection(HomeCollection collection, String? topic) =>
-      _filteredCollection(
-        _loadedNovels,
-        topic: topic,
-        isStale: collection.isStale,
-        hasMore: collection.hasMore,
-        isLoadingMore: collection.isLoadingMore,
-        loadMoreFailed: collection.loadMoreFailed,
-      );
-
-  HomeCollection _filteredCollection(
-    List<Novel> novels, {
+  HomeCollection _filteredCollection({
     required String? topic,
     bool isStale = false,
     bool hasMore = false,
     bool isLoadingMore = false,
     bool loadMoreFailed = false,
-  }) => HomeCollection(
-    _filterNovels(novels, topic),
-    isStale: isStale,
-    hasMore: hasMore,
-    isLoadingMore: isLoadingMore,
-    loadMoreFailed: loadMoreFailed,
-  );
-
-  List<Novel> _filterNovels(List<Novel> novels, String? topic) {
-    if (topic == null) return List.unmodifiable(novels);
-    final terms = HomeConstants.topicFilterTerms[topic] ?? const <String>[];
-    return novels
-        .where(
-          (novel) => novel.subjects.any((subject) {
-            final normalizedSubject = subject.toLowerCase();
-            return terms.any(normalizedSubject.contains);
-          }),
-        )
-        .toList(growable: false);
+  }) {
+    final selectedGenre = HomeGenre.values.firstWhere(
+      (genre) => genre.topic == topic,
+      orElse: () => HomeGenre.all,
+    );
+    return HomeCollection(
+      List.unmodifiable(_loadedNovels.where(selectedGenre.includes)),
+      isStale: isStale,
+      hasMore: hasMore,
+      isLoadingMore: isLoadingMore,
+      loadMoreFailed: loadMoreFailed,
+    );
   }
 }

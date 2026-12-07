@@ -1,69 +1,41 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-import 'dart:convert';
-
 import '../../../core/error/AppErrorHandler.dart';
-import '../../../core/storage/interfaces/KeyValueStorage.dart';
 import '../../../shared/domain/entities/Novel.dart';
-import '../../../shared/data/mappers/NovelStorageMapper.dart';
-import '../../bookshelf/viewmodel/BookshelfViewModel.dart';
-import '../../home/usecases/GetPopularNovelsUseCase.dart';
-import '../../novel_detail/usecases/GetNovelDetailsUseCase.dart';
+import '../../../shared/usecases/GetNovelUseCase.dart';
+import '../models/ReaderFailure.dart';
+import '../models/RecentReadingModel.dart';
 import '../consts/Constants.dart';
-import '../ChapterParser.dart';
-import '../usecases/GetReadingProgressUseCase.dart';
-import '../usecases/LoadBookTextUseCase.dart';
-import '../usecases/SaveReadingProgressUseCase.dart';
+import '../usecases/ReaderUseCases.dart';
 import 'ReaderSession.dart';
 import 'ReaderState.dart';
 import 'ReaderSessionCache.dart';
 
 class ReaderViewModel extends ChangeNotifier {
   factory ReaderViewModel({
-    required LoadBookTextUseCase loadBookText,
-    required GetNovelDetailsUseCase getNovelDetails,
-    required GetPopularNovelsUseCase getPopularNovels,
-    required GetReadingProgressUseCase getReadingProgress,
-    required SaveReadingProgressUseCase saveReadingProgress,
-    required BookshelfViewModel bookshelf,
-    required KeyValueStorage storage,
+    required ReaderUseCases useCases,
+    required GetNovelUseCase getNovel,
     required AppErrorHandler errorHandler,
     required ReaderSessionCache sessionCache,
     Novel? initialNovel,
   }) => ReaderViewModel._(
-    loadBookText,
-    getNovelDetails,
-    getPopularNovels,
-    getReadingProgress,
-    saveReadingProgress,
-    bookshelf,
-    storage,
+    useCases,
+    getNovel,
     errorHandler,
     sessionCache,
     initialNovel,
   );
 
   ReaderViewModel._(
-    this._loadBookText,
-    this._getNovelDetails,
-    this._getPopularNovels,
-    this._getReadingProgress,
-    this._saveReadingProgress,
-    this._bookshelf,
-    this._storage,
+    this._useCases,
+    this._getNovel,
     this._errorHandler,
     this._sessionCache,
     this._initialNovel,
   );
 
-  final LoadBookTextUseCase _loadBookText;
-  final GetNovelDetailsUseCase _getNovelDetails;
-  final GetPopularNovelsUseCase _getPopularNovels;
-  final GetReadingProgressUseCase _getReadingProgress;
-  final SaveReadingProgressUseCase _saveReadingProgress;
-  final BookshelfViewModel _bookshelf;
-  final KeyValueStorage _storage;
+  final ReaderUseCases _useCases;
+  final GetNovelUseCase _getNovel;
   final AppErrorHandler _errorHandler;
   final ReaderSessionCache _sessionCache;
   final Novel? _initialNovel;
@@ -96,17 +68,10 @@ class ReaderViewModel extends ChangeNotifier {
 
     try {
       Novel? novel = _initialNovel?.id == novelId ? _initialNovel : null;
-      for (final savedNovel in _bookshelf.books) {
-        if (novel != null) break;
-        if (savedNovel.id == novelId) {
-          novel = savedNovel;
-          break;
-        }
-      }
       novel ??= await _getNovel(novelId);
       _currentNovel = novel;
       double? lastPublishedProgress;
-      final content = await _loadBookText(
+      final content = await _useCases.loadBookText(
         novelId,
         novel.textUrl,
         onReceiveProgress: (received, total) {
@@ -124,32 +89,18 @@ class ReaderViewModel extends ChangeNotifier {
       _setState(
         const ReaderState(downloadProgress: 1, preparingChapters: true),
       );
-      final encodedRanges = await compute(indexChapters, content);
-      final chapters = [
-        for (final range in encodedRanges)
-          ChapterRange(
-            start: range[0] as int,
-            end: range[1] as int,
-            title: range[2] as String?,
-          ),
-      ];
+      final chapters = await _useCases.prepareChapters(content);
       if (chapters.isEmpty) throw StateError('The book contains no chapters.');
       _bookText = content;
-      final savedChapter = await _getReadingProgress(novelId);
-      final savedFontSize = double.tryParse(
-        await _storage.readString(ReaderConstants.fontSizeStorageKey) ?? '',
-      );
-      final savedNightMode =
-          await _storage.readString(ReaderConstants.nightModeStorageKey) ==
-          'true';
+      final savedChapter = await _useCases.getReadingProgress(novelId);
+      final preferences = await _useCases.loadPreferences();
       if (request != _request) return;
       _chapterCount = chapters.length;
       final chapter = savedChapter.clamp(0, chapters.length - 1);
-      final chapterText = await compute(extractChapter, [
+      final chapterText = await _useCases.extractChapterText(
         content,
-        chapters[chapter].start,
-        chapters[chapter].end,
-      ]);
+        chapters[chapter],
+      );
       if (request != _request) return;
       _setState(
         ReaderState(
@@ -157,8 +108,8 @@ class ReaderViewModel extends ChangeNotifier {
           chapters: chapters,
           chapter: chapter,
           chapterText: chapterText,
-          fontSize: savedFontSize ?? ReaderConstants.defaultFontSize,
-          nightMode: savedNightMode,
+          fontSize: preferences.fontSize,
+          nightMode: preferences.nightMode,
         ),
       );
       await _saveRecentProgress(chapter);
@@ -171,18 +122,6 @@ class ReaderViewModel extends ChangeNotifier {
           error: ReaderFailure.contentUnavailable,
         ),
       );
-    }
-  }
-
-  Future<Novel> _getNovel(int id) async {
-    try {
-      return await _getNovelDetails(id);
-    } catch (_) {
-      final page = await _getPopularNovels();
-      for (final novel in page.novels) {
-        if (novel.id == id) return novel;
-      }
-      throw StateError('Novel $id was not found in the popular list.');
     }
   }
 
@@ -201,17 +140,12 @@ class ReaderViewModel extends ChangeNotifier {
         preparingChapters: true,
         clearDownloadProgress: true,
         clearError: true,
-        chapter: chapter,
       ),
     );
     try {
       await WidgetsBinding.instance.endOfFrame;
       if (request != _chapterRequest || _disposed) return;
-      final chapterText = await compute(extractChapter, [
-        content,
-        range.start,
-        range.end,
-      ]);
+      final chapterText = await _useCases.extractChapterText(content, range);
       if (request != _chapterRequest || _disposed) return;
       _setState(
         _state.copyWith(
@@ -239,27 +173,19 @@ class ReaderViewModel extends ChangeNotifier {
       );
       return;
     }
-    await _saveReadingProgress(novelId, chapter);
+    await _useCases.saveReadingProgress(novelId, chapter);
     await _saveRecentProgress(chapter);
   }
 
   Future<void> _saveRecentProgress(int chapter) async {
     final novel = _currentNovel;
     if (novel == null || _chapterCount == 0) return;
-    final raw = await _storage.readString('reader.recent');
-    final List<Object?> recent = raw == null
-        ? <Object?>[]
-        : (jsonDecode(raw) as List<Object?>);
-    recent.removeWhere((item) => (item as Map)['novelId'] == novel.id);
-    recent.insert(0, {
-      'novelId': novel.id,
-      'novel': NovelStorageMapper.toMap(novel),
-      'chapter': chapter,
-      'totalChapters': _chapterCount,
-    });
-    await _storage.writeString(
-      'reader.recent',
-      jsonEncode(recent.take(20).toList()),
+    await _useCases.saveRecentReading(
+      RecentReadingModel(
+        novel: novel,
+        chapter: chapter,
+        totalChapters: _chapterCount,
+      ),
     );
   }
 
@@ -268,16 +194,13 @@ class ReaderViewModel extends ChangeNotifier {
         .clamp(ReaderConstants.minimumFontSize, ReaderConstants.maximumFontSize)
         .toDouble();
     _setState(_state.copyWith(fontSize: fontSize));
-    await _storage.writeString(ReaderConstants.fontSizeStorageKey, '$fontSize');
+    await _useCases.saveFontSize(fontSize);
   }
 
   Future<void> toggleNightMode() async {
     final nightMode = !_state.nightMode;
     _setState(_state.copyWith(nightMode: nightMode));
-    await _storage.writeString(
-      ReaderConstants.nightModeStorageKey,
-      '$nightMode',
-    );
+    await _useCases.saveNightMode(nightMode);
   }
 
   void _setState(ReaderState state) {

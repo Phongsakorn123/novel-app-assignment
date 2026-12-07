@@ -70,13 +70,31 @@ class HomeScreenState extends State<HomeScreen> with RouteAware {
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(22, 22, 22, 0),
-                sliver: SliverToBoxAdapter(
-                  child: Text(
-                    l10n.appTitle,
-                    style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w800),
+              SliverAppBar(
+                pinned: true,
+                floating: false,
+                automaticallyImplyLeading: false,
+                toolbarHeight: 58,
+                titleSpacing: 22,
+                centerTitle: false,
+                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                surfaceTintColor: Colors.transparent,
+                elevation: 0,
+                scrolledUnderElevation: 2,
+                title: Text(
+                  l10n.appTitle,
+                  style: Theme.of(context).textTheme.headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                bottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(52),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                    child: HomeGenreFilter(
+                      topic: home.topic,
+                      genres: widget.viewModel.genres,
+                      onTopicSelected: widget.viewModel.selectTopic,
+                    ),
                   ),
                 ),
               ),
@@ -87,16 +105,6 @@ class HomeScreenState extends State<HomeScreen> with RouteAware {
                     child: Text(l10n.staleBooksNotice),
                   ),
                 ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                sliver: SliverToBoxAdapter(
-                  child: HomeGenreFilter(
-                    topic: home.topic,
-                    genres: widget.viewModel.genres,
-                    onTopicSelected: widget.viewModel.selectTopic,
-                  ),
-                ),
-              ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
                 sliver: SliverToBoxAdapter(

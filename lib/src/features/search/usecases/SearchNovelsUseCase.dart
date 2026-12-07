@@ -1,7 +1,7 @@
-import '../SearchPage.dart';
+import '../models/SearchPageModel.dart';
 
 abstract interface class SearchNovelsUseCase {
-  Future<SearchPage> call({
+  Future<SearchPageModel> call({
     required String query,
     String? topic,
     required String sort,

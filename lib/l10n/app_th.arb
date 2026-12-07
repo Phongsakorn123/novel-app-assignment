@@ -36,6 +36,7 @@
   "classicGenre": "วรรณกรรมคลาสสิก",
   "downloadsCountOne": "ดาวน์โหลด {count} ครั้ง",
   "downloadsCountOther": "ดาวน์โหลด {count} ครั้ง",
+  "aboutBook": "เกี่ยวกับหนังสือเล่มนี้",
   "publicDomainBookDescription": "หนังสือสาธารณสมบัติจาก Project Gutenberg",
   "readNow": "อ่านเลย",
   "removeFromBookshelf": "นำออกจากชั้นหนังสือ",
