@@ -15,10 +15,7 @@ class MainShellState extends State<MainShell> {
     final l10n = AppLocalization.of(context)!;
     final pages = [
       HomeScreen(
-        useCase: widget.dependencies.getPopularNovels,
-        errorHandler: widget.dependencies.appErrorHandler,
-        shelf: widget.bookshelf.books,
-        storage: widget.dependencies.keyValueStorage,
+        viewModel: widget.dependencies.homeViewModel,
       ),
       SearchScreen(
         searchNovels: widget.dependencies.searchNovels,

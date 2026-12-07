@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
 import '../../../core/error/AppErrorHandler.dart';
 import '../../../core/error/AppException.dart';
+import '../../../core/storage/interfaces/KeyValueStorage.dart';
+import '../../../shared/data/mappers/NovelStorageMapper.dart';
 import '../../../shared/domain/entities/Novel.dart';
 import '../HomePage.dart';
 import '../usecases/GetPopularNovelsUseCase.dart';
@@ -12,15 +15,27 @@ import 'HomeCollection.dart';
 import 'HomeState.dart';
 
 class HomeViewModel extends ChangeNotifier {
-  HomeViewModel(this._getPopularNovels, this._errorHandler);
+  HomeViewModel(
+    this._getPopularNovels,
+    this._errorHandler, {
+    required this.shelf,
+    this.storage,
+  });
 
   final GetPopularNovelsUseCase _getPopularNovels;
   final AppErrorHandler _errorHandler;
+  final List<Novel> shelf;
+  final KeyValueStorage? storage;
 
   HomeState _state = const HomeState();
+  List<Novel> _recentlyRead = const [];
+  final Map<int, double> _readingProgress = {};
 
   HomeState get state => _state;
   List<HomeGenre> get genres => HomeGenre.values;
+  List<Novel> get continueReadingBooks =>
+      storage == null ? shelf : _recentlyRead;
+  Map<int, double> get readingProgress => Map.unmodifiable(_readingProgress);
 
   int _requestGeneration = 0;
   bool _disposed = false;
@@ -36,6 +51,51 @@ class HomeViewModel extends ChangeNotifier {
 
   void load() {
     unawaited(_load());
+    unawaited(loadRecentReadings());
+  }
+
+  Future<void> loadRecentReadings() async {
+    final recentReadStorage = storage;
+    if (recentReadStorage == null) return;
+
+    try {
+      final raw = await recentReadStorage.readString('reader.recent');
+      if (_disposed) return;
+
+      if (raw == null) {
+        _recentlyRead = const [];
+        _readingProgress.clear();
+      } else {
+        final entries = (jsonDecode(raw) as List)
+            .cast<Map<String, dynamic>>();
+        final novels = <Novel>[];
+        final progress = <int, double>{};
+        for (final entry in entries) {
+          final novelMap = Map<String, Object?>.from(entry['novel'] as Map);
+          final novel = NovelStorageMapper.fromMap(novelMap);
+          novels.add(novel);
+          final total = (entry['totalChapters'] as num?)?.toInt() ?? 0;
+          final chapter = (entry['chapter'] as num?)?.toInt() ?? 0;
+          progress[novel.id] = total == 0
+              ? 0
+              : ((chapter + 1) / total).clamp(0, 1).toDouble();
+        }
+        _recentlyRead = novels;
+        _readingProgress
+          ..clear()
+          ..addAll(progress);
+      }
+    } catch (error, stackTrace) {
+      _errorHandler.handle(
+        error,
+        stackTrace,
+        operation: 'Home.loadRecentReadings',
+      );
+      _recentlyRead = const [];
+      _readingProgress.clear();
+    }
+
+    if (!_disposed) notifyListeners();
   }
 
   void _setState(HomeState value) {

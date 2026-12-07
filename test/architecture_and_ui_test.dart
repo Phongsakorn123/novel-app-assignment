@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novel_app/src/app/localization/AppLocalization.dart';
@@ -6,6 +8,7 @@ import 'package:novel_app/src/features/bookshelf/ui/screens/BookshelfScreen.dart
 import 'package:novel_app/src/features/bookshelf/viewmodel/BookshelfViewModel.dart';
 import 'package:novel_app/src/features/home/repositories/HomeRepositoryImpl.dart';
 import 'package:novel_app/src/features/home/ui/screens/HomeScreen.dart';
+import 'package:novel_app/src/features/home/viewmodel/HomeViewModel.dart';
 import 'package:novel_app/src/features/reader/ChapterParser.dart';
 import 'package:novel_app/src/features/search/repositories/SearchRepositoryImpl.dart';
 import 'package:novel_app/src/features/search/consts/Constants.dart';
@@ -15,6 +18,7 @@ import 'package:novel_app/src/features/settings/ui/screens/SettingsScreen.dart';
 import 'package:novel_app/src/features/settings/viewmodel/SettingsViewModel.dart';
 import 'package:novel_app/src/shared/data/dtos/NovelDto.dart';
 import 'package:novel_app/src/shared/data/dtos/NovelPageDto.dart';
+import 'package:novel_app/src/shared/data/mappers/NovelStorageMapper.dart';
 import 'package:novel_app/src/shared/domain/entities/Novel.dart';
 
 import 'helpers/DeferredSearchUseCase.dart';
@@ -79,6 +83,29 @@ void main() {
       MemoryStorage(),
     );
     await expectLater(repo.getPopular(), throwsA(isA<StateError>()));
+  });
+
+  test('home view model loads recent reading history and progress', () async {
+    final storage = MemoryStorage()
+      ..values['reader.recent'] = jsonEncode([
+        {
+          'novel': NovelStorageMapper.toMap(book),
+          'chapter': 1,
+          'totalChapters': 4,
+        },
+      ]);
+    final viewModel = HomeViewModel(
+      FakePopularNovelsUseCase(book),
+      AppErrorHandler(MemoryAppLogger()),
+      shelf: const [],
+      storage: storage,
+    );
+    addTearDown(viewModel.dispose);
+
+    await viewModel.loadRecentReadings();
+
+    expect(viewModel.continueReadingBooks.single.id, book.id);
+    expect(viewModel.readingProgress[book.id], 0.5);
   });
 
   test(
@@ -202,16 +229,18 @@ void main() {
     tester,
   ) async {
     final useCase = FakePopularNovelsUseCase(book);
+    final viewModel = HomeViewModel(
+      useCase,
+      AppErrorHandler(MemoryAppLogger()),
+      shelf: const [],
+    );
+    addTearDown(viewModel.dispose);
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalization.supportedLocales,
         home: Scaffold(
-          body: HomeScreen(
-            useCase: useCase,
-            errorHandler: AppErrorHandler(MemoryAppLogger()),
-            shelf: const [],
-          ),
+          body: HomeScreen(viewModel: viewModel),
         ),
       ),
     );

@@ -15,6 +15,7 @@ import '../../features/home/repositories/HomeRepositoryImpl.dart';
 import '../../features/home/services/HomeServiceImpl.dart';
 import '../../features/home/usecases/GetPopularNovelsUseCase.dart';
 import '../../features/home/usecases/GetPopularNovelsUseCaseImpl.dart';
+import '../../features/home/viewmodel/HomeViewModel.dart';
 import '../../features/novel_detail/repositories/NovelDetailRepositoryImpl.dart';
 import '../../features/novel_detail/services/NovelDetailServiceImpl.dart';
 import '../../features/novel_detail/usecases/GetNovelDetailsUseCase.dart';
@@ -46,6 +47,12 @@ class AppDependencies {
       keyValueStorage,
     );
     getPopularNovels = GetPopularNovelsUseCaseImpl(homeRepository);
+    homeViewModel = HomeViewModel(
+      getPopularNovels,
+      appErrorHandler,
+      shelf: const [],
+      storage: keyValueStorage,
+    );
 
     final detailRepository = NovelDetailRepositoryImpl(
       NovelDetailServiceImpl(apiClient),
@@ -79,6 +86,7 @@ class AppDependencies {
   late final KeyValueStorage keyValueStorage;
   late final FileStorage fileStorage;
   late final GetPopularNovelsUseCase getPopularNovels;
+  late final HomeViewModel homeViewModel;
   late final GetNovelDetailsUseCase getNovelDetails;
   late final SearchNovelsUseCase searchNovels;
   late final ManageBookshelfUseCase manageBookshelf;
@@ -87,6 +95,7 @@ class AppDependencies {
   late final SaveReadingProgressUseCase saveReadingProgress;
 
   void dispose() {
+    homeViewModel.dispose();
     _dioApiClient.close();
   }
 }

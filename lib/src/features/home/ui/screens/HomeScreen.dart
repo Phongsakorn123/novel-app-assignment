@@ -1,71 +1,27 @@
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/error/AppErrorHandler.dart';
 import '../../../../app/localization/AppLocalization.dart';
 import '../../../../app/router/AppRouteObserver.dart';
-import '../../../../shared/domain/entities/Novel.dart';
-import '../../../../shared/data/mappers/NovelStorageMapper.dart';
-import '../../../../core/storage/interfaces/KeyValueStorage.dart';
 import '../../consts/Constants.dart';
-import '../../usecases/GetPopularNovelsUseCase.dart';
 import '../../viewmodel/HomeViewModel.dart';
 import '../widgets/ContinueReadingSection.dart';
 import '../widgets/HomeGenreFilter.dart';
 import '../widgets/HomeNovelResults.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({
-    super.key,
-    required this.useCase,
-    required this.errorHandler,
-    required this.shelf,
-    this.storage,
-  });
+  const HomeScreen({super.key, required this.viewModel});
 
-  final GetPopularNovelsUseCase useCase;
-  final AppErrorHandler errorHandler;
-  final List<Novel> shelf;
-  final KeyValueStorage? storage;
+  final HomeViewModel viewModel;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> with RouteAware {
-  late HomeViewModel _homeViewModel;
-  List<Novel> _recentlyRead = const [];
-  final Map<int, double> _progress = {};
-
   @override
   void initState() {
     super.initState();
-    _createViewModel();
-    _loadRecentReadings();
-  }
-
-  Future<void> _loadRecentReadings() async {
-    final raw = await widget.storage?.readString('reader.recent');
-    if (!mounted || raw == null) return;
-    try {
-      final entries = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
-      final novels = <Novel>[];
-      _progress.clear();
-      for (final entry in entries) {
-        final novelMap = Map<String, Object?>.from(entry['novel'] as Map);
-        final novel = NovelStorageMapper.fromMap(novelMap);
-        novels.add(novel);
-        final total = (entry['totalChapters'] as num?)?.toInt() ?? 0;
-        final chapter = (entry['chapter'] as num?)?.toInt() ?? 0;
-        _progress[novel.id] = total == 0
-            ? 0
-            : ((chapter + 1) / total).clamp(0, 1).toDouble();
-      }
-      setState(() => _recentlyRead = novels);
-    } catch (_) {
-      setState(() => _recentlyRead = const []);
-    }
+    widget.viewModel.load();
   }
 
   @override
@@ -79,45 +35,35 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   }
 
   @override
-  void didPopNext() => _loadRecentReadings();
+  void didPopNext() => widget.viewModel.loadRecentReadings();
 
   @override
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.useCase != widget.useCase ||
-        oldWidget.errorHandler != widget.errorHandler) {
-      _homeViewModel.dispose();
-      _createViewModel();
-    }
-  }
-
-  void _createViewModel() {
-    _homeViewModel = HomeViewModel(widget.useCase, widget.errorHandler);
-    _homeViewModel.load();
+    if (oldWidget.viewModel != widget.viewModel) widget.viewModel.load();
   }
 
   @override
   void dispose() {
     appRouteObserver.unsubscribe(this);
-    _homeViewModel.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _homeViewModel,
+    listenable: widget.viewModel,
     builder: (context, _) {
       final l10n = AppLocalization.of(context)!;
-      final home = _homeViewModel.state;
+      final home = widget.viewModel.state;
 
       return RefreshIndicator(
-        onRefresh: _homeViewModel.refresh,
+        onRefresh: widget.viewModel.refresh,
         child: NotificationListener<ScrollNotification>(
           onNotification: (notification) {
             if (notification.metrics.axis == Axis.vertical &&
                 notification.metrics.extentAfter <=
                     HomeConstants.loadMoreExtentThreshold) {
-              _homeViewModel.loadMore();
+              widget.viewModel.loadMore();
             }
             return false;
           },
@@ -136,8 +82,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                 sliver: SliverToBoxAdapter(
                   child: HomeGenreFilter(
                     topic: home.topic,
-                    genres: _homeViewModel.genres,
-                    onTopicSelected: _homeViewModel.selectTopic,
+                    genres: widget.viewModel.genres,
+                    onTopicSelected: widget.viewModel.selectTopic,
                   ),
                 ),
               ),
@@ -145,16 +91,14 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
                 sliver: SliverToBoxAdapter(
                   child: ContinueReadingSection(
-                    shelf: widget.storage == null
-                        ? widget.shelf
-                        : _recentlyRead,
-                    progress: _progress,
+                    shelf: widget.viewModel.continueReadingBooks,
+                    progress: widget.viewModel.readingProgress,
                   ),
                 ),
               ),
               HomeNovelResults(
                 state: home,
-                onLoadMore: _homeViewModel.loadMore,
+                onLoadMore: widget.viewModel.loadMore,
               ),
             ],
           ),
