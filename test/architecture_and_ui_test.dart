@@ -19,13 +19,15 @@ import 'package:novel_app/src/features/reader/usecases/ReaderUseCasesImpl.dart';
 import 'package:novel_app/src/features/search/repositories/SearchRepositoryImpl.dart';
 import 'package:novel_app/src/features/search/models/SearchFailure.dart';
 import 'package:novel_app/src/features/search/models/SearchPageModel.dart';
+import 'package:novel_app/src/features/search/models/SearchSort.dart';
+import 'package:novel_app/src/features/search/models/SearchTopic.dart';
+import 'package:novel_app/src/features/search/ui/screens/SearchScreen.dart';
 import 'package:novel_app/src/features/search/ui/widgets/SearchResults.dart';
 import 'package:novel_app/src/features/search/viewmodel/SearchState.dart';
 import 'package:novel_app/src/features/search/viewmodel/SearchViewModel.dart';
 import 'package:novel_app/src/features/settings/ui/screens/SettingsScreen.dart';
 import 'package:novel_app/src/features/settings/viewmodel/AppLanguageViewModel.dart';
 import 'package:novel_app/src/features/settings/repositories/SettingsRepositoryImpl.dart';
-import 'package:novel_app/src/features/settings/services/SettingsServiceImpl.dart';
 import 'package:novel_app/src/features/settings/usecases/ManageSettingsUseCaseImpl.dart';
 import 'package:novel_app/src/features/settings/viewmodel/SettingsViewModel.dart';
 import 'package:novel_app/src/shared/data/dtos/NovelDto.dart';
@@ -358,6 +360,112 @@ void main() {
     expect(viewModel.state.items.single.title, 'New result');
   });
 
+  test('search use case filters, sorts, and merges loaded items', () {
+    const romanceZulu = Novel(
+      id: 10,
+      title: 'Zulu Romance',
+      authors: ['Jane Austen'],
+      subjects: ['Romance'],
+      languages: ['en'],
+      downloadCount: 20,
+    );
+    const romanceAlpha = Novel(
+      id: 11,
+      title: 'Alpha Romance',
+      authors: ['Jane Austen'],
+      subjects: ['Love stories'],
+      languages: ['en'],
+      downloadCount: 10,
+    );
+    const updatedRomanceAlpha = Novel(
+      id: 11,
+      title: 'Alpha Romance Revised',
+      authors: ['Jane Austen'],
+      subjects: ['Love stories'],
+      languages: ['en'],
+      downloadCount: 12,
+    );
+    const fantasyNovel = Novel(
+      id: 12,
+      title: 'Fantasy',
+      authors: ['Another Author'],
+      subjects: ['Fantasy'],
+      languages: ['en'],
+      downloadCount: 30,
+    );
+    final useCase = DeferredSearchUseCase();
+
+    expect(useCase.normalizeQuery(' Jane Austen '), 'jane austen');
+    expect(
+      useCase.filterByQuery([
+        romanceZulu,
+        romanceAlpha,
+        fantasyNovel,
+      ], 'jane austen'),
+      [romanceZulu, romanceAlpha],
+    );
+    expect(
+      useCase.filterAndSortItems(
+        [romanceZulu, fantasyNovel, romanceAlpha],
+        topic: SearchTopic.romance,
+        sort: SearchSort.ascending,
+      ),
+      [romanceAlpha, romanceZulu],
+    );
+    expect(
+      useCase.mergeItems(
+        [romanceZulu, romanceAlpha],
+        [updatedRomanceAlpha, fantasyNovel],
+      ),
+      [romanceZulu, updatedRomanceAlpha, fantasyNovel],
+    );
+  });
+
+  test('search view model filters and sorts loaded items locally', () async {
+    const romanceZulu = Novel(
+      id: 20,
+      title: 'Zulu Romance',
+      authors: ['Jane Austen'],
+      subjects: ['Romance'],
+      languages: ['en'],
+      downloadCount: 20,
+    );
+    const romanceAlpha = Novel(
+      id: 21,
+      title: 'Alpha Romance',
+      authors: ['Jane Austen'],
+      subjects: ['Romance'],
+      languages: ['en'],
+      downloadCount: 10,
+    );
+    const fantasyNovel = Novel(
+      id: 22,
+      title: 'Fantasy',
+      authors: ['Another Author'],
+      subjects: ['Fantasy'],
+      languages: ['en'],
+      downloadCount: 30,
+    );
+    final useCase = DeferredSearchUseCase();
+    final viewModel = SearchViewModel(
+      useCase,
+      AppErrorHandler(MemoryAppLogger()),
+    );
+    addTearDown(viewModel.dispose);
+
+    final search = viewModel.search();
+    useCase.responses.single.complete(
+      const SearchPageModel(novels: [romanceZulu, romanceAlpha, fantasyNovel]),
+    );
+    await search;
+
+    viewModel.selectTopic(SearchTopic.romance);
+    expect(viewModel.state.items, [romanceZulu, romanceAlpha]);
+    viewModel.setSort(SearchSort.ascending);
+    expect(viewModel.state.items, [romanceAlpha, romanceZulu]);
+    expect(useCase.requests, hasLength(1));
+  });
+
   test(
     'search distinguishes empty results and blocks duplicate page loads',
     () async {
@@ -421,6 +529,42 @@ void main() {
       find.text('Type to search thousands of public domain books.'),
       findsNothing,
     );
+  });
+
+  testWidgets('search loads default filters on first activation only', (
+    tester,
+  ) async {
+    final useCase = DeferredSearchUseCase();
+    final errorHandler = AppErrorHandler(MemoryAppLogger());
+    Widget buildScreen(bool isActive) => MaterialApp(
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalization.supportedLocales,
+      home: Scaffold(
+        body: SearchScreen(
+          key: const ValueKey('search-screen'),
+          searchNovels: useCase,
+          errorHandler: errorHandler,
+          isActive: isActive,
+        ),
+      ),
+    );
+    await tester.pumpWidget(buildScreen(false));
+
+    expect(useCase.requests, isEmpty);
+    await tester.pumpWidget(buildScreen(true));
+    await tester.pump();
+
+    expect(useCase.requests, hasLength(1));
+    expect(useCase.requests.single.query, isEmpty);
+    expect(useCase.requests.single.topic, isNull);
+    expect(useCase.requests.single.sort, 'popular');
+    useCase.responses.single.complete(const SearchPageModel(novels: []));
+    await tester.pump();
+
+    await tester.pumpWidget(buildScreen(false));
+    await tester.pumpWidget(buildScreen(true));
+    await tester.pump();
+    expect(useCase.requests, hasLength(1));
   });
 
   testWidgets('search result exposes loading, error and retry states', (
@@ -517,7 +661,7 @@ void main() {
   ) async {
     final storage = MemoryStorage();
     final settingsUseCase = ManageSettingsUseCaseImpl(
-      SettingsRepositoryImpl(SettingsServiceImpl(storage)),
+      SettingsRepositoryImpl(storage),
     );
     final languageViewModel = AppLanguageViewModel(settingsUseCase);
     final settingsViewModel = SettingsViewModel(settingsUseCase);

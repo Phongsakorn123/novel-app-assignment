@@ -67,17 +67,6 @@ class SettingsScreen extends StatelessWidget {
             onSelectionChanged: (selection) =>
                 languageViewModel.set(selection.first),
           ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.public),
-            title: Text(l10n.publicDomainLibrary),
-            subtitle: Text(l10n.libraryDescription),
-          ),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: Text(l10n.papertrailAbout),
-            subtitle: Text(l10n.appDescription),
-          ),
         ],
       );
     },

@@ -39,6 +39,7 @@ class MainShellState extends State<MainShell> {
       SearchScreen(
         searchNovels: widget.dependencies.searchNovels,
         errorHandler: widget.dependencies.appErrorHandler,
+        isActive: index == 1,
       ),
       BookshelfScreen(viewModel: widget.bookshelf),
       SettingsScreen(

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'dart:async';
+
 import '../../../../core/error/AppErrorHandler.dart';
 import '../../consts/Constants.dart';
 import '../../usecases/SearchNovelsUseCase.dart';
@@ -12,10 +14,12 @@ class SearchScreen extends StatefulWidget {
     super.key,
     required this.searchNovels,
     required this.errorHandler,
+    this.isActive = false,
   });
 
   final SearchNovelsUseCase searchNovels;
   final AppErrorHandler errorHandler;
+  final bool isActive;
 
   @override
   State<SearchScreen> createState() => SearchScreenState();
@@ -31,15 +35,23 @@ class SearchScreenState extends State<SearchScreen> {
     super.initState();
     _viewModel = SearchViewModel(widget.searchNovels, widget.errorHandler);
     _scroll.addListener(_loadMoreWhenNearEnd);
+    if (widget.isActive) {
+      unawaited(_viewModel.activate());
+    }
   }
 
   @override
   void didUpdateWidget(covariant SearchScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.searchNovels != widget.searchNovels ||
-        oldWidget.errorHandler != widget.errorHandler) {
+    final dependenciesChanged =
+        oldWidget.searchNovels != widget.searchNovels ||
+        oldWidget.errorHandler != widget.errorHandler;
+    if (dependenciesChanged) {
       _viewModel.dispose();
       _viewModel = SearchViewModel(widget.searchNovels, widget.errorHandler);
+    }
+    if (widget.isActive && (dependenciesChanged || !oldWidget.isActive)) {
+      unawaited(_viewModel.activate());
     }
   }
 
@@ -62,21 +74,25 @@ class SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _viewModel,
-    builder: (context, _) => CustomScrollView(
-      controller: _scroll,
-      slivers: [
-        SearchControls(
-          state: _viewModel.state,
-          input: _input,
-          onQueryChanged: _viewModel.setQuery,
-          onTopicSelected: _viewModel.selectTopic,
-          onSortSelected: _viewModel.setSort,
-        ),
-        ...SearchResults(
-          state: _viewModel.state,
-          onRetry: _viewModel.retry,
-        ).build(context),
-      ],
+    builder: (context, _) => RefreshIndicator(
+      onRefresh: () => _viewModel.search(),
+      child: CustomScrollView(
+        controller: _scroll,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SearchControls(
+            state: _viewModel.state,
+            input: _input,
+            onQueryChanged: _viewModel.setQuery,
+            onTopicSelected: _viewModel.selectTopic,
+            onSortSelected: _viewModel.setSort,
+          ),
+          ...SearchResults(
+            state: _viewModel.state,
+            onRetry: _viewModel.retry,
+          ).build(context),
+        ],
+      ),
     ),
   );
 }

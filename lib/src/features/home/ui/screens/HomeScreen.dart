@@ -98,13 +98,6 @@ class HomeScreenState extends State<HomeScreen> with RouteAware {
                   ),
                 ),
               ),
-              if (home.collection?.isStale == true)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 22),
-                    child: Text(l10n.staleBooksNotice),
-                  ),
-                ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
                 sliver: SliverToBoxAdapter(

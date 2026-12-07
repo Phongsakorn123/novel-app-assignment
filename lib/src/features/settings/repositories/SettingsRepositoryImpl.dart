@@ -1,24 +1,30 @@
+import '../../../core/storage/interfaces/KeyValueStorage.dart';
 import '../models/AppLanguage.dart';
 import '../models/AppThemeMode.dart';
-import '../services/SettingsService.dart';
+import '../consts/Constants.dart';
 import 'SettingsRepository.dart';
 
 class SettingsRepositoryImpl implements SettingsRepository {
-  const SettingsRepositoryImpl(this._service);
+  const SettingsRepositoryImpl(this._storage);
 
-  final SettingsService _service;
-
-  @override
-  Future<AppThemeMode> getThemeMode() async =>
-      AppThemeMode.fromStorage(await _service.getThemeMode());
+  final KeyValueStorage _storage;
 
   @override
-  Future<void> saveThemeMode(AppThemeMode mode) =>
-      _service.saveThemeMode('${mode.storageValue}');
+  Future<AppThemeMode> getThemeMode() async => AppThemeMode.fromStorage(
+    await _storage.readString(SettingsConstants.themeStorageKey),
+  );
+
+  @override
+  Future<void> saveThemeMode(AppThemeMode mode) => _storage.writeString(
+    SettingsConstants.themeStorageKey,
+    '${mode.storageValue}',
+  );
 
   @override
   Future<AppLanguage> getLanguage() async {
-    final languageCode = await _service.getLanguage();
+    final languageCode = await _storage.readString(
+      SettingsConstants.languageStorageKey,
+    );
     return AppLanguage.values.firstWhere(
       (language) => language.languageCode == languageCode,
       orElse: () => AppLanguage.english,
@@ -26,6 +32,8 @@ class SettingsRepositoryImpl implements SettingsRepository {
   }
 
   @override
-  Future<void> saveLanguage(AppLanguage language) =>
-      _service.saveLanguage(language.languageCode);
+  Future<void> saveLanguage(AppLanguage language) => _storage.writeString(
+    SettingsConstants.languageStorageKey,
+    language.languageCode,
+  );
 }

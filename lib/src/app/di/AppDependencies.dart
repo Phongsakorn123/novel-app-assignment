@@ -26,7 +26,6 @@ import '../../features/search/services/SearchServiceImpl.dart';
 import '../../features/search/usecases/SearchNovelsUseCase.dart';
 import '../../features/search/usecases/SearchNovelsUseCaseImpl.dart';
 import '../../features/settings/repositories/SettingsRepositoryImpl.dart';
-import '../../features/settings/services/SettingsServiceImpl.dart';
 import '../../features/settings/usecases/ManageSettingsUseCase.dart';
 import '../../features/settings/usecases/ManageSettingsUseCaseImpl.dart';
 import '../../shared/repositories/NovelRepositoryImpl.dart';
@@ -43,9 +42,7 @@ class AppDependencies {
     keyValueStorage = SharedPreferencesStorage();
     fileStorage = PathProviderFileStorage();
 
-    final settingsRepository = SettingsRepositoryImpl(
-      SettingsServiceImpl(keyValueStorage),
-    );
+    final settingsRepository = SettingsRepositoryImpl(keyValueStorage);
     manageSettings = ManageSettingsUseCaseImpl(settingsRepository);
 
     final readerRepository = ReaderRepositoryImpl(
