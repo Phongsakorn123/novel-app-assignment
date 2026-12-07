@@ -1,40 +1,70 @@
 import 'consts/Constants.dart';
 
-List<String> splitChapters(String content) {
-  final lines = content.replaceAll('\r', '').split('\n');
-  final headings = <int>[];
-  final heading = RegExp(
-    r'^\s*chapter\s+(?:[ivxlcdm]+|\d+|[a-z]+)\b',
+class ChapterRange {
+  const ChapterRange({required this.start, required this.end, this.title});
+
+  final int start;
+  final int end;
+  final String? title;
+}
+
+/// Returns only chapter boundaries and headings, not copies of chapter text.
+/// Each entry is [start offset, end offset, heading text or null].
+List<List<Object?>> indexChapters(String content) {
+  final headings = RegExp(
+    r'^[ \t]*chapter[ \t]+(?:[ivxlcdm]+|\d+|[a-z]+)\b[^\r\n]*',
     caseSensitive: false,
-  );
-  for (var i = 0; i < lines.length; i++) {
-    if (heading.hasMatch(lines[i])) headings.add(i);
-  }
+    multiLine: true,
+  ).allMatches(content).toList(growable: false);
+
   if (headings.isNotEmpty) {
     return [
       for (var i = 0; i < headings.length; i++)
-        lines
-            .sublist(
-              headings[i],
-              i + 1 < headings.length ? headings[i + 1] : lines.length,
-            )
-            .join('\n')
-            .trim(),
+        [
+          headings[i].start,
+          i + 1 < headings.length ? headings[i + 1].start : content.length,
+          headings[i].group(0)?.trim(),
+        ],
     ];
   }
-  final paragraphs = content.replaceAll('\r', '').split(RegExp(r'\n\s*\n'));
-  final groups = <String>[];
-  for (
-    var i = 0;
-    i < paragraphs.length;
-    i += ReaderConstants.chapterGroupParagraphCount
-  ) {
-    final group = paragraphs
-        .skip(i)
-        .take(ReaderConstants.chapterGroupParagraphCount)
-        .join('\n\n')
-        .trim();
-    if (group.isNotEmpty) groups.add(group);
+
+  final separators = RegExp(r'\n[ \t]*\r?\n').allMatches(content);
+  final paragraphs = <(int, int)>[];
+  var start = 0;
+  for (final separator in separators) {
+    if (content.substring(start, separator.start).trim().isNotEmpty) {
+      paragraphs.add((start, separator.start));
+    }
+    start = separator.end;
   }
-  return groups.isEmpty ? [content] : groups;
+  if (content.substring(start).trim().isNotEmpty) {
+    paragraphs.add((start, content.length));
+  }
+  if (paragraphs.isEmpty) {
+    return [
+      [0, content.length, null],
+    ];
+  }
+
+  final groupSize = ReaderConstants.chapterGroupParagraphCount;
+  return [
+    for (var i = 0; i < paragraphs.length; i += groupSize)
+      [
+        paragraphs[i].$1,
+        paragraphs[(i + groupSize).clamp(0, paragraphs.length).toInt() - 1].$2,
+        null,
+      ],
+  ];
 }
+
+String extractChapter(List<Object?> args) {
+  final content = args[0] as String;
+  final start = args[1] as int;
+  final end = args[2] as int;
+  return content.substring(start, end).trim();
+}
+
+List<String> splitChapters(String content) => [
+  for (final range in indexChapters(content))
+    extractChapter([content, range[0], range[1]]),
+];

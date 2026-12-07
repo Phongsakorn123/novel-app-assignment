@@ -63,8 +63,10 @@ class ContinueReadingSection extends StatelessWidget {
                         .surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(15),
                     child: InkWell(
-                      onTap: () =>
-                          context.push(ReaderConstants.location(novel.id)),
+                      onTap: () => context.push(
+                        ReaderConstants.location(novel.id),
+                        extra: novel,
+                      ),
                       borderRadius: BorderRadius.circular(15),
                       child: Padding(
                         padding: const EdgeInsets.all(10),

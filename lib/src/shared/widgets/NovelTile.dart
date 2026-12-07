@@ -13,7 +13,8 @@ class NovelTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalization.of(context)!;
     return InkWell(
-      onTap: () => context.push(NovelDetailConstants.location(novel.id)),
+      onTap: () =>
+          context.push(NovelDetailConstants.location(novel.id), extra: novel),
       borderRadius: BorderRadius.circular(14),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 9),

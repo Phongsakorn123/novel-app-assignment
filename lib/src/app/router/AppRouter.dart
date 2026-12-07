@@ -5,6 +5,7 @@ import '../../features/home/consts/Constants.dart';
 import '../../features/novel_detail/consts/Constants.dart';
 import '../../features/novel_detail/ui/screens/NovelDetailScreen.dart';
 import '../../features/novel_detail/viewmodel/NovelDetailViewModel.dart';
+import '../../shared/domain/entities/Novel.dart';
 import '../../features/reader/consts/Constants.dart';
 import '../../features/reader/ui/screens/ReaderScreen.dart';
 import '../../features/reader/viewmodel/ReaderViewModel.dart';
@@ -36,12 +37,14 @@ GoRouter createAppRouter({
       path: NovelDetailConstants.routePath,
       builder: (context, state) {
         final id = int.parse(state.pathParameters['id']!);
+        final initialNovel = state.extra is Novel ? state.extra as Novel : null;
         return NovelDetailScreen(
           id: id,
           viewModel: NovelDetailViewModel(
             dependencies.getNovelDetails,
             dependencies.getPopularNovels,
             dependencies.appErrorHandler,
+            initialNovel: initialNovel,
           ),
           bookshelf: bookshelf,
         );
@@ -56,6 +59,7 @@ GoRouter createAppRouter({
       path: ReaderConstants.routePath,
       builder: (context, state) {
         final id = int.parse(state.pathParameters['id']!);
+        final initialNovel = state.extra is Novel ? state.extra as Novel : null;
         return ReaderScreen(
           id: id,
           viewModel: ReaderViewModel(
@@ -67,6 +71,8 @@ GoRouter createAppRouter({
             bookshelf: bookshelf,
             storage: dependencies.keyValueStorage,
             errorHandler: dependencies.appErrorHandler,
+            sessionCache: dependencies.readerSessionCache,
+            initialNovel: initialNovel,
           ),
         );
       },

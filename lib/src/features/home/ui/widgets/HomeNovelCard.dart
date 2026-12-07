@@ -15,7 +15,8 @@ class HomeNovelCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalization.of(context)!;
     return InkWell(
-      onTap: () => context.push(NovelDetailConstants.location(novel.id)),
+      onTap: () =>
+          context.push(NovelDetailConstants.location(novel.id), extra: novel),
       borderRadius: BorderRadius.circular(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

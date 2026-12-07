@@ -55,14 +55,17 @@ class _NovelDetailScreenState extends State<NovelDetailScreen> {
       final novel = widget.viewModel.novel;
       final body = widget.viewModel.isLoading
           ? const Center(child: CircularProgressIndicator())
-          : widget.viewModel.hasError || novel == null
+          : novel == null
           ? Center(child: Text(l10n.bookDetailsUnavailable))
           : NovelDetailContent(
               novel: novel,
               isSaved: widget.bookshelf.books.any(
                 (savedNovel) => savedNovel.id == widget.id,
               ),
-              onRead: () => context.push(ReaderConstants.location(widget.id)),
+              onRead: () => context.push(
+                ReaderConstants.location(widget.id),
+                extra: novel,
+              ),
               onToggleSaved: () => widget.bookshelf.toggle(novel),
             );
       return Scaffold(

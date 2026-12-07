@@ -7,7 +7,11 @@ class ReaderRepositoryImpl implements ReaderRepository {
   final ReaderContentService service;
   final ReadingProgressService progress;
   @override
-  Future<String> load(int id, String? url) => service.load(id, url);
+  Future<String> load(
+    int id,
+    String? url, {
+    void Function(int received, int total)? onReceiveProgress,
+  }) => service.load(id, url, onReceiveProgress: onReceiveProgress);
   @override
   Future<int> getChapter(int novelId) => progress.getChapter(novelId);
   @override

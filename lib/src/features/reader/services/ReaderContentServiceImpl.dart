@@ -9,11 +9,15 @@ class ReaderContentServiceImpl implements ReaderContentService {
   final FileStorage files;
 
   @override
-  Future<String> load(int id, String? url) async {
+  Future<String> load(
+    int id,
+    String? url, {
+    void Function(int received, int total)? onReceiveProgress,
+  }) async {
     final cached = await files.readText('$id');
     if (cached != null && cached.isNotEmpty) return cached;
     if (url == null) throw StateError('This book has no readable text file.');
-    final text = await api.getText(url);
+    final text = await api.getText(url, onReceiveProgress: onReceiveProgress);
     await files.writeText('$id', text);
     return text;
   }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/localization/AppLocalization.dart';
+import '../../ChapterParser.dart';
 import '../widgets/ReaderContent.dart';
 import '../widgets/ReaderError.dart';
 import 'ReaderScreen.dart';
@@ -67,7 +68,11 @@ class ReaderScreenState extends State<ReaderScreen> {
             ],
           ),
           body: state.loading
-              ? const Center(child: CircularProgressIndicator())
+              ? _loadingBody(
+                  context,
+                  state.downloadProgress,
+                  state.preparingChapters,
+                )
               : state.error != null
               ? ReaderError(message: l10n.readerUnavailable)
               : ReaderContent(
@@ -82,8 +87,41 @@ class ReaderScreenState extends State<ReaderScreen> {
     );
   }
 
-  String _chapterTitle(AppLocalization l10n, String chapter, int index) {
-    final title = chapter.split('\n').first.trim();
+  Widget _loadingBody(
+    BuildContext context,
+    double? progress,
+    bool preparingChapters,
+  ) {
+    final l10n = AppLocalization.of(context)!;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              preparingChapters ? l10n.readerPreparing : l10n.readerDownloading,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: 240,
+              child: LinearProgressIndicator(
+                value: preparingChapters ? null : progress,
+              ),
+            ),
+            if (progress != null && !preparingChapters) ...[
+              const SizedBox(height: 8),
+              Text('${(progress * 100).round()}%'),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _chapterTitle(AppLocalization l10n, ChapterRange chapter, int index) {
+    final title = chapter.title?.trim() ?? '';
     return title.isEmpty ? l10n.readerChapter(index + 1) : title;
   }
 }

@@ -28,7 +28,7 @@ class ReaderContent extends StatelessWidget {
             key: ValueKey(state.chapter),
             padding: const EdgeInsets.fromLTRB(24, 18, 24, 36),
             child: Text(
-              state.chapters[state.chapter],
+              state.chapterText,
               style: TextStyle(
                 fontSize: state.fontSize,
                 height: 1.75,

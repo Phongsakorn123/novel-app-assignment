@@ -50,7 +50,10 @@ class _FakeApiClient implements ApiClientInterface {
   }) async => throw UnsupportedError('Unexpected API request.');
 
   @override
-  Future<String> getText(String url) async {
+  Future<String> getText(
+    String url, {
+    void Function(int received, int total)? onReceiveProgress,
+  }) async {
     textRequests++;
     if (error case final error?) throw error;
     return text!;

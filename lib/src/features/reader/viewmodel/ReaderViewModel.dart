@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import 'dart:convert';
 
@@ -15,6 +16,7 @@ import '../usecases/GetReadingProgressUseCase.dart';
 import '../usecases/LoadBookTextUseCase.dart';
 import '../usecases/SaveReadingProgressUseCase.dart';
 import 'ReaderState.dart';
+import 'ReaderSessionCache.dart';
 
 class ReaderViewModel extends ChangeNotifier {
   factory ReaderViewModel({
@@ -26,6 +28,8 @@ class ReaderViewModel extends ChangeNotifier {
     required BookshelfViewModel bookshelf,
     required KeyValueStorage storage,
     required AppErrorHandler errorHandler,
+    required ReaderSessionCache sessionCache,
+    Novel? initialNovel,
   }) => ReaderViewModel._(
     loadBookText,
     getNovelDetails,
@@ -35,6 +39,8 @@ class ReaderViewModel extends ChangeNotifier {
     bookshelf,
     storage,
     errorHandler,
+    sessionCache,
+    initialNovel,
   );
 
   ReaderViewModel._(
@@ -46,6 +52,8 @@ class ReaderViewModel extends ChangeNotifier {
     this._bookshelf,
     this._storage,
     this._errorHandler,
+    this._sessionCache,
+    this._initialNovel,
   );
 
   final LoadBookTextUseCase _loadBookText;
@@ -56,24 +64,39 @@ class ReaderViewModel extends ChangeNotifier {
   final BookshelfViewModel _bookshelf;
   final KeyValueStorage _storage;
   final AppErrorHandler _errorHandler;
+  final ReaderSessionCache _sessionCache;
+  final Novel? _initialNovel;
 
   ReaderState _state = const ReaderState();
   ReaderState get state => _state;
 
   int _request = 0;
+  int _chapterRequest = 0;
   int? _novelId;
   Novel? _currentNovel;
+  String? _bookText;
   int _chapterCount = 0;
   bool _disposed = false;
 
   Future<void> load(int novelId) async {
     final request = ++_request;
+    _chapterRequest++;
     _novelId = novelId;
+    final session = _sessionCache.get(novelId);
+    if (session != null) {
+      _currentNovel = session.novel;
+      _bookText = session.bookText;
+      _chapterCount = session.state.chapters.length;
+      _setState(session.state);
+      return;
+    }
+    _bookText = null;
     _setState(const ReaderState());
 
     try {
-      Novel? novel;
+      Novel? novel = _initialNovel?.id == novelId ? _initialNovel : null;
       for (final savedNovel in _bookshelf.books) {
+        if (novel != null) break;
         if (savedNovel.id == novelId) {
           novel = savedNovel;
           break;
@@ -81,9 +104,36 @@ class ReaderViewModel extends ChangeNotifier {
       }
       novel ??= await _getNovel(novelId);
       _currentNovel = novel;
-      final content = await _loadBookText(novelId, novel.textUrl);
-      final chapters = await compute(splitChapters, content);
+      double? lastPublishedProgress;
+      final content = await _loadBookText(
+        novelId,
+        novel.textUrl,
+        onReceiveProgress: (received, total) {
+          if (total <= 0) return;
+          final progress = (received / total).clamp(0.0, 1.0);
+          final previousProgress = lastPublishedProgress;
+          if (previousProgress == null ||
+              progress - previousProgress >= 0.03 ||
+              progress == 1) {
+            lastPublishedProgress = progress;
+            _setState(ReaderState(downloadProgress: progress));
+          }
+        },
+      );
+      _setState(
+        const ReaderState(downloadProgress: 1, preparingChapters: true),
+      );
+      final encodedRanges = await compute(indexChapters, content);
+      final chapters = [
+        for (final range in encodedRanges)
+          ChapterRange(
+            start: range[0] as int,
+            end: range[1] as int,
+            title: range[2] as String?,
+          ),
+      ];
       if (chapters.isEmpty) throw StateError('The book contains no chapters.');
+      _bookText = content;
       final savedChapter = await _getReadingProgress(novelId);
       final savedFontSize = double.tryParse(
         await _storage.readString(ReaderConstants.fontSizeStorageKey) ?? '',
@@ -93,16 +143,24 @@ class ReaderViewModel extends ChangeNotifier {
           'true';
       if (request != _request) return;
       _chapterCount = chapters.length;
+      final chapter = savedChapter.clamp(0, chapters.length - 1);
+      final chapterText = await compute(extractChapter, [
+        content,
+        chapters[chapter].start,
+        chapters[chapter].end,
+      ]);
+      if (request != _request) return;
       _setState(
         ReaderState(
           loading: false,
           chapters: chapters,
-          chapter: savedChapter.clamp(0, chapters.length - 1),
+          chapter: chapter,
+          chapterText: chapterText,
           fontSize: savedFontSize ?? ReaderConstants.defaultFontSize,
           nightMode: savedNightMode,
         ),
       );
-      await _saveRecentProgress(savedChapter.clamp(0, chapters.length - 1));
+      await _saveRecentProgress(chapter);
     } catch (error, stackTrace) {
       if (request != _request) return;
       _errorHandler.handle(error, stackTrace, operation: 'Reader.load');
@@ -128,10 +186,59 @@ class ReaderViewModel extends ChangeNotifier {
   }
 
   Future<void> setChapter(int value) async {
-    if (_state.chapters.isEmpty || _novelId == null) return;
+    final content = _bookText;
+    if (_state.chapters.isEmpty || _novelId == null || content == null) return;
     final chapter = value.clamp(0, _state.chapters.length - 1);
-    _setState(_state.copyWith(chapter: chapter));
-    await _saveReadingProgress(_novelId!, chapter);
+    if (chapter == _state.chapter || _state.loading) return;
+    final request = ++_chapterRequest;
+    final previousState = _state;
+    final novelId = _novelId!;
+    final range = previousState.chapters[chapter];
+    _setState(
+      previousState.copyWith(
+        loading: true,
+        preparingChapters: true,
+        clearDownloadProgress: true,
+        clearError: true,
+        chapter: chapter,
+      ),
+    );
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      if (request != _chapterRequest || _disposed) return;
+      final chapterText = await compute(extractChapter, [
+        content,
+        range.start,
+        range.end,
+      ]);
+      if (request != _chapterRequest || _disposed) return;
+      _setState(
+        _state.copyWith(
+          loading: false,
+          chapter: chapter,
+          chapterText: chapterText,
+          clearDownloadProgress: true,
+          preparingChapters: false,
+          clearError: true,
+        ),
+      );
+    } catch (error, stackTrace) {
+      if (request != _chapterRequest || _disposed) return;
+      _errorHandler.handle(error, stackTrace, operation: 'Reader.loadChapter');
+      _setState(
+        ReaderState(
+          loading: false,
+          error: ReaderFailure.contentUnavailable,
+          chapters: previousState.chapters,
+          chapter: previousState.chapter,
+          chapterText: previousState.chapterText,
+          fontSize: previousState.fontSize,
+          nightMode: previousState.nightMode,
+        ),
+      );
+      return;
+    }
+    await _saveReadingProgress(novelId, chapter);
     await _saveRecentProgress(chapter);
   }
 
@@ -175,6 +282,16 @@ class ReaderViewModel extends ChangeNotifier {
   void _setState(ReaderState state) {
     if (_disposed) return;
     _state = state;
+    final novel = _currentNovel;
+    if (novel != null &&
+        state.chapters.isNotEmpty &&
+        !state.loading &&
+        state.error == null) {
+      _sessionCache.put(
+        novel.id,
+        ReaderSession(novel: novel, state: state, bookText: _bookText ?? ''),
+      );
+    }
     notifyListeners();
   }
 

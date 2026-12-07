@@ -9,8 +9,9 @@ class NovelDetailViewModel extends ChangeNotifier {
   NovelDetailViewModel(
     this._getNovelDetails,
     this._getPopularNovels,
-    this._errorHandler,
-  );
+    this._errorHandler, {
+    Novel? initialNovel,
+  }) : _novel = initialNovel;
 
   final GetNovelDetailsUseCase _getNovelDetails;
   final GetPopularNovelsUseCase _getPopularNovels;
@@ -19,7 +20,7 @@ class NovelDetailViewModel extends ChangeNotifier {
   Novel? _novel;
   Novel? get novel => _novel;
 
-  bool _isLoading = true;
+  bool _isLoading = false;
   bool get isLoading => _isLoading;
 
   bool _hasError = false;
@@ -30,8 +31,9 @@ class NovelDetailViewModel extends ChangeNotifier {
 
   Future<void> load(int id) async {
     final request = ++_request;
-    _novel = null;
-    _isLoading = true;
+    final hasCachedNovel = _novel?.id == id;
+    if (!hasCachedNovel) _novel = null;
+    _isLoading = !hasCachedNovel;
     _hasError = false;
     _notify();
 
@@ -42,7 +44,7 @@ class NovelDetailViewModel extends ChangeNotifier {
     } catch (error, stackTrace) {
       if (request != _request) return;
       _errorHandler.handle(error, stackTrace, operation: 'NovelDetail.load');
-      _hasError = true;
+      _hasError = _novel == null;
     }
 
     if (request != _request) return;

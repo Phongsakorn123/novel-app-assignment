@@ -43,6 +43,8 @@
   "readerChapterOf": "บทที่ {chapter} จาก {total}",
   "readerChapter": "บทที่ {chapter}",
   "readerUnavailable": "เปิดหนังสือไม่ได้ หนังสือฉบับนี้อาจไม่มีไฟล์ข้อความให้อ่าน",
+  "readerDownloading": "กำลังดาวน์โหลดเนื้อหาหนังสือ…",
+  "readerPreparing": "กำลังเตรียมบทอ่าน…",
   "settings": "การตั้งค่า",
   "appearance": "รูปแบบการแสดงผล",
   "themeSystem": "ตามระบบ",

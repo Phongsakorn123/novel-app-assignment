@@ -49,11 +49,15 @@ class DioApiClient implements ApiClientInterface {
   }
 
   @override
-  Future<String> getText(String url) async {
+  Future<String> getText(
+    String url, {
+    void Function(int received, int total)? onReceiveProgress,
+  }) async {
     try {
       final response = await _dio.get<String>(
         url,
         options: Options(responseType: ResponseType.plain),
+        onReceiveProgress: onReceiveProgress,
       );
       return response.data ?? '';
     } on DioException catch (error) {

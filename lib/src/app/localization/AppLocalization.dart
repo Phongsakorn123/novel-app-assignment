@@ -116,6 +116,8 @@ class AppLocalization {
   String readerChapter(int chapter) =>
       _format('readerChapter', {'chapter': chapter});
   String get readerUnavailable => _text('readerUnavailable');
+  String get readerDownloading => _text('readerDownloading');
+  String get readerPreparing => _text('readerPreparing');
   String get settings => _text('settings');
   String get appearance => _text('appearance');
   String get themeSystem => _text('themeSystem');

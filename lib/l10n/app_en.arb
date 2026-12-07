@@ -43,6 +43,8 @@
   "readerChapterOf": "Chapter {chapter} of {total}",
   "readerChapter": "Chapter {chapter}",
   "readerUnavailable": "Could not open the book. This edition may not include a downloadable text file.",
+  "readerDownloading": "Downloading book text…",
+  "readerPreparing": "Preparing chapters…",
   "settings": "Settings",
   "appearance": "Appearance",
   "themeSystem": "System",

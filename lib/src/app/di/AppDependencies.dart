@@ -21,6 +21,7 @@ import '../../features/novel_detail/services/NovelDetailServiceImpl.dart';
 import '../../features/novel_detail/usecases/GetNovelDetailsUseCase.dart';
 import '../../features/novel_detail/usecases/GetNovelDetailsUseCaseImpl.dart';
 import '../../features/reader/repositories/ReaderRepositoryImpl.dart';
+import '../../features/reader/viewmodel/ReaderSessionCache.dart';
 import '../../features/reader/services/ReaderContentServiceImpl.dart';
 import '../../features/reader/services/ReadingProgressServiceImpl.dart';
 import '../../features/reader/usecases/GetReadingProgressUseCase.dart';
@@ -75,6 +76,7 @@ class AppDependencies {
       ReadingProgressServiceImpl(keyValueStorage),
     );
     loadBookText = LoadBookTextUseCaseImpl(readerRepository);
+    readerSessionCache = ReaderSessionCache(capacity: 1);
     getReadingProgress = GetReadingProgressUseCaseImpl(readerRepository);
     saveReadingProgress = SaveReadingProgressUseCaseImpl(readerRepository);
   }
@@ -91,6 +93,7 @@ class AppDependencies {
   late final SearchNovelsUseCase searchNovels;
   late final ManageBookshelfUseCase manageBookshelf;
   late final LoadBookTextUseCase loadBookText;
+  late final ReaderSessionCache readerSessionCache;
   late final GetReadingProgressUseCase getReadingProgress;
   late final SaveReadingProgressUseCase saveReadingProgress;
 

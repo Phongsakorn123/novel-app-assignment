@@ -7,5 +7,9 @@ class LoadBookTextUseCaseImpl implements LoadBookTextUseCase {
   final ReaderRepository repository;
 
   @override
-  Future<String> call(int id, String? url) => repository.load(id, url);
+  Future<String> call(
+    int id,
+    String? url, {
+    void Function(int received, int total)? onReceiveProgress,
+  }) => repository.load(id, url, onReceiveProgress: onReceiveProgress);
 }
