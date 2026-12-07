@@ -43,6 +43,11 @@ class SearchViewModel extends ChangeNotifier {
     unawaited(search(more: true));
   }
 
+  void retry() {
+    final canRetryMore = _state.items.isNotEmpty && _state.nextUrl != null;
+    unawaited(search(more: canRetryMore));
+  }
+
   void _update({String? query, SearchTopic? topic, SearchSort? sort}) {
     _request++;
     _setState(
@@ -51,6 +56,10 @@ class SearchViewModel extends ChangeNotifier {
         sort: sort,
         topic: topic,
         items: const [],
+        loading: true,
+        loadingMore: false,
+        hasSearched: false,
+        clearError: true,
         clearNext: true,
       ),
     );
@@ -62,10 +71,20 @@ class SearchViewModel extends ChangeNotifier {
 
   Future<void> search({bool more = false}) async {
     final current = _state;
-    if (more && (current.nextUrl == null || current.loading)) return;
+    if (more &&
+        (current.nextUrl == null || current.loading || current.loadingMore)) {
+      return;
+    }
     if (!more) _timer?.cancel();
     final request = ++_request;
-    _setState(current.copyWith(loading: true));
+    _setState(
+      current.copyWith(
+        loading: !more,
+        loadingMore: more,
+        clearError: true,
+        clearNext: !more,
+      ),
+    );
 
     try {
       final page = await _searchNovels(
@@ -80,9 +99,12 @@ class SearchViewModel extends ChangeNotifier {
         _state.copyWith(
           items: items,
           loading: false,
+          loadingMore: false,
+          hasSearched: true,
           nextUrl: page.nextUrl,
           clearNext: page.nextUrl == null,
           error: page.error,
+          clearError: page.error == null,
         ),
       );
     } catch (error, stackTrace) {
@@ -96,6 +118,8 @@ class SearchViewModel extends ChangeNotifier {
         _state.copyWith(
           items: current.items,
           loading: false,
+          loadingMore: false,
+          hasSearched: true,
           error: SearchFailure.unavailable,
         ),
       );

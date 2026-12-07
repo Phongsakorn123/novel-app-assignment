@@ -6,9 +6,10 @@ import '../../consts/Constants.dart';
 import '../../viewmodel/SearchState.dart';
 
 class SearchResults {
-  const SearchResults({required this.state});
+  const SearchResults({required this.state, required this.onRetry});
 
   final SearchState state;
+  final VoidCallback onRetry;
 
   List<Widget> build(BuildContext context) {
     final l10n = AppLocalization.of(context)!;
@@ -17,7 +18,13 @@ class SearchResults {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.all(20),
-            child: Text(_messageFor(l10n, error)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_messageFor(l10n, error)),
+                TextButton(onPressed: onRetry, child: Text(l10n.retry)),
+              ],
+            ),
           ),
         ),
       if (state.items.isEmpty && state.loading)
@@ -29,11 +36,13 @@ class SearchResults {
             ),
           ),
         ),
-      if (state.items.isEmpty && !state.loading)
+      if (state.items.isEmpty && !state.loading && state.error == null)
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(l10n.searchPrompt),
+            child: Text(
+              state.hasSearched ? l10n.noBooksFound : l10n.searchPrompt,
+            ),
           ),
         ),
       SliverPadding(
@@ -45,7 +54,7 @@ class SearchResults {
           ),
         ),
       ),
-      if (state.loading && state.items.isNotEmpty)
+      if (state.loadingMore)
         const SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.all(20),

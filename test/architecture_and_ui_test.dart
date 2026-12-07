@@ -13,6 +13,8 @@ import 'package:novel_app/src/features/reader/ChapterParser.dart';
 import 'package:novel_app/src/features/search/repositories/SearchRepositoryImpl.dart';
 import 'package:novel_app/src/features/search/consts/Constants.dart';
 import 'package:novel_app/src/features/search/SearchPage.dart';
+import 'package:novel_app/src/features/search/ui/widgets/SearchResults.dart';
+import 'package:novel_app/src/features/search/viewmodel/SearchState.dart';
 import 'package:novel_app/src/features/search/viewmodel/SearchViewModel.dart';
 import 'package:novel_app/src/features/settings/ui/screens/SettingsScreen.dart';
 import 'package:novel_app/src/features/settings/viewmodel/SettingsViewModel.dart';
@@ -225,6 +227,113 @@ void main() {
     expect(viewModel.state.items.single.title, 'New result');
   });
 
+  test(
+    'search distinguishes empty results and blocks duplicate page loads',
+    () async {
+      final useCase = DeferredSearchUseCase();
+      final viewModel = SearchViewModel(
+        useCase,
+        AppErrorHandler(MemoryAppLogger()),
+      );
+      addTearDown(viewModel.dispose);
+
+      viewModel.setQuery('unmatched');
+      final initialSearch = viewModel.search();
+      expect(viewModel.state.loading, isTrue);
+      useCase.responses.single.complete(
+        const SearchPage(novels: [], nextUrl: '/books?page=2'),
+      );
+      await initialSearch;
+      expect(viewModel.state.hasSearched, isTrue);
+      expect(viewModel.state.items, isEmpty);
+      expect(viewModel.state.loading, isFalse);
+
+      final loadMore = viewModel.search(more: true);
+      expect(viewModel.state.loadingMore, isTrue);
+      final duplicateLoadMore = viewModel.search(more: true);
+      await duplicateLoadMore;
+      expect(useCase.responses, hasLength(2));
+
+      useCase.responses[1].completeError(StateError('offline'));
+      await loadMore;
+      expect(viewModel.state.loadingMore, isFalse);
+      expect(viewModel.state.error, SearchFailure.unavailable);
+    },
+  );
+
+  testWidgets('search result distinguishes initial prompt from no results', (
+    tester,
+  ) async {
+    Future<void> pumpResults(SearchState state) => tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalization.supportedLocales,
+        home: Builder(
+          builder: (context) => CustomScrollView(
+            slivers: SearchResults(state: state, onRetry: () {}).build(context),
+          ),
+        ),
+      ),
+    );
+
+    await pumpResults(const SearchState());
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Type to search thousands of public domain books.'),
+      findsOneWidget,
+    );
+
+    await pumpResults(const SearchState(hasSearched: true));
+    await tester.pumpAndSettle();
+    expect(find.text('No books found.'), findsOneWidget);
+    expect(
+      find.text('Type to search thousands of public domain books.'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('search result exposes loading, error and retry states', (
+    tester,
+  ) async {
+    var retries = 0;
+
+    Future<void> pumpResults(SearchState state) => tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalization.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => CustomScrollView(
+              slivers: SearchResults(
+                state: state,
+                onRetry: () => retries++,
+              ).build(context),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await pumpResults(const SearchState(loading: true));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    await pumpResults(
+      SearchState(items: [book], loadingMore: true, hasSearched: true),
+    );
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    await pumpResults(
+      const SearchState(hasSearched: true, error: SearchFailure.unavailable),
+    );
+    expect(
+      find.text('Search failed. Check your connection and try again.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Try again'));
+    expect(retries, 1);
+  });
+
   testWidgets('home screen shows popular books and genre controls', (
     tester,
   ) async {
@@ -239,9 +348,7 @@ void main() {
       MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalization.supportedLocales,
-        home: Scaffold(
-          body: HomeScreen(viewModel: viewModel),
-        ),
+        home: Scaffold(body: HomeScreen(viewModel: viewModel)),
       ),
     );
     await tester.pumpAndSettle();

@@ -57,7 +57,10 @@ class SearchScreenState extends State<SearchScreen> {
           onTopicSelected: _viewModel.selectTopic,
           onSortSelected: _viewModel.setSort,
         ),
-        ...SearchResults(state: _viewModel.state).build(context),
+        ...SearchResults(
+          state: _viewModel.state,
+          onRetry: _viewModel.retry,
+        ).build(context),
       ],
     ),
   );

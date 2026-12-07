@@ -46,6 +46,11 @@ class BookshelfContent extends StatelessWidget {
             child: NovelTile(novel: books[index]),
           ),
           childCount: books.length,
+          findChildIndexCallback: (key) {
+            if (key is! ValueKey<int>) return null;
+            final index = books.indexWhere((book) => book.id == key.value);
+            return index < 0 ? null : index;
+          },
         ),
       ),
     );

@@ -10,13 +10,20 @@ class BookshelfScreen extends StatelessWidget {
   final BookshelfViewModel viewModel;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: viewModel,
-    builder: (context, _) => CustomScrollView(
-      slivers: [
-        BookshelfHeader(bookCount: viewModel.books.length),
-        BookshelfContent(books: viewModel.books, onRemove: viewModel.toggle),
-      ],
-    ),
+  Widget build(BuildContext context) => CustomScrollView(
+    slivers: [
+      ListenableBuilder(
+        listenable: viewModel,
+        builder: (context, _) =>
+            BookshelfHeader(bookCount: viewModel.books.length),
+      ),
+      ListenableBuilder(
+        listenable: viewModel,
+        builder: (context, _) => BookshelfContent(
+          books: viewModel.books,
+          onRemove: viewModel.toggle,
+        ),
+      ),
+    ],
   );
 }

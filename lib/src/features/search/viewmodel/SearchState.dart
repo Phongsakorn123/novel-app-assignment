@@ -8,6 +8,8 @@ class SearchState {
     this.topic = SearchTopic.all,
     this.items = const [],
     this.loading = false,
+    this.loadingMore = false,
+    this.hasSearched = false,
     this.error,
     this.nextUrl,
   });
@@ -18,6 +20,8 @@ class SearchState {
   final SearchFailure? error;
   final List<Novel> items;
   final bool loading;
+  final bool loadingMore;
+  final bool hasSearched;
   final String? nextUrl;
 
   SearchState copyWith({
@@ -26,7 +30,10 @@ class SearchState {
     SearchTopic? topic,
     List<Novel>? items,
     bool? loading,
+    bool? loadingMore,
+    bool? hasSearched,
     SearchFailure? error,
+    bool clearError = false,
     String? nextUrl,
     bool clearNext = false,
   }) => SearchState(
@@ -35,7 +42,9 @@ class SearchState {
     topic: topic ?? this.topic,
     items: items ?? this.items,
     loading: loading ?? this.loading,
-    error: error,
+    loadingMore: loadingMore ?? this.loadingMore,
+    hasSearched: hasSearched ?? this.hasSearched,
+    error: error ?? (clearError ? null : this.error),
     nextUrl: clearNext ? null : (nextUrl ?? this.nextUrl),
   );
 }
