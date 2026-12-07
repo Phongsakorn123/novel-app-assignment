@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/localization/AppLocalization.dart';
+import '../../../../app/localization/AppLanguageViewModel.dart';
 import '../../consts/Constants.dart';
 import '../../viewmodel/SettingsViewModel.dart';
 

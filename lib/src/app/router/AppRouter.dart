@@ -11,7 +11,7 @@ import '../../features/reader/ui/screens/ReaderScreen.dart';
 import '../../features/reader/viewmodel/ReaderViewModel.dart';
 import '../di/AppDependencies.dart';
 import 'AppRouteObserver.dart';
-import '../localization/AppLocalization.dart';
+import '../localization/AppLanguageViewModel.dart';
 import '../ui/MainShell.dart';
 import '../../features/settings/viewmodel/SettingsViewModel.dart';
 

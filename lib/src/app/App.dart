@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/bookshelf/viewmodel/BookshelfViewModel.dart';
-import '../features/settings/viewmodel/SettingsViewModel.dart';
 import '../features/settings/consts/Constants.dart';
+import '../features/settings/viewmodel/SettingsViewModel.dart';
 import 'di/AppDependencies.dart';
 import 'localization/AppLocalization.dart';
+import 'localization/AppLocalizationDelegate.dart';
+import 'localization/AppLanguageViewModel.dart';
 import 'router/AppRouter.dart';
 import 'theme/AppTheme.dart';
 
@@ -16,10 +18,10 @@ class NovelApp extends StatefulWidget {
   final AppDependencies dependencies;
 
   @override
-  State<NovelApp> createState() => _NovelAppState();
+  State<NovelApp> createState() => NovelAppState();
 }
 
-class _NovelAppState extends State<NovelApp> {
+class NovelAppState extends State<NovelApp> {
   late final AppLanguageViewModel _languageViewModel = AppLanguageViewModel(
     widget.dependencies.keyValueStorage,
   );

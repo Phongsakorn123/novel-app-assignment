@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../app/localization/AppLocalization.dart';
 import '../../../bookshelf/viewmodel/BookshelfViewModel.dart';
+import '../../../../app/localization/AppLocalization.dart';
 import '../../../reader/consts/Constants.dart';
 import '../../viewmodel/NovelDetailViewModel.dart';
 import '../widgets/NovelDetailContent.dart';
@@ -20,10 +20,10 @@ class NovelDetailScreen extends StatefulWidget {
   final BookshelfViewModel bookshelf;
 
   @override
-  State<NovelDetailScreen> createState() => _NovelDetailScreenState();
+  State<NovelDetailScreen> createState() => NovelDetailScreenState();
 }
 
-class _NovelDetailScreenState extends State<NovelDetailScreen> {
+class NovelDetailScreenState extends State<NovelDetailScreen> {
   @override
   void initState() {
     super.initState();

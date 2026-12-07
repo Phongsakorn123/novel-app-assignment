@@ -15,6 +15,7 @@ import '../ChapterParser.dart';
 import '../usecases/GetReadingProgressUseCase.dart';
 import '../usecases/LoadBookTextUseCase.dart';
 import '../usecases/SaveReadingProgressUseCase.dart';
+import 'ReaderSession.dart';
 import 'ReaderState.dart';
 import 'ReaderSessionCache.dart';
 

@@ -4,6 +4,7 @@ import '../../../../app/localization/AppLocalization.dart';
 import '../../viewmodel/HomeCollection.dart';
 import '../../viewmodel/HomeState.dart';
 import 'HomeNovelCard.dart';
+import 'HomeNovelSkeletonCard.dart';
 
 class HomeNovelResults extends StatelessWidget {
   const HomeNovelResults({
@@ -37,7 +38,7 @@ class HomeNovelResults extends StatelessWidget {
               childAspectRatio: 0.48,
             ),
             delegate: SliverChildBuilderDelegate(
-              (context, index) => const _HomeNovelSkeletonCard(),
+              (context, index) => const HomeNovelSkeletonCard(),
               childCount: 6,
             ),
           ),
@@ -102,11 +103,28 @@ class HomeNovelResults extends StatelessWidget {
   SliverToBoxAdapter _heading(BuildContext context, AppLocalization l10n) =>
       SliverToBoxAdapter(
         child: Padding(
-          padding: const EdgeInsets.only(top: 20, bottom: 12),
-          child: Text(
-            l10n.sortPopular,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
+          padding: const EdgeInsets.only(top: 24, bottom: 14),
+          child: Row(
+            children: [
+              Icon(
+                Icons.local_fire_department_rounded,
+                color: Theme.of(context).colorScheme.primary,
+                size: 21,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                l10n.sortPopular,
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Divider(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                  height: 1,
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -145,48 +163,4 @@ class HomeNovelResults extends StatelessWidget {
     }
     return const SliverToBoxAdapter(child: SizedBox(height: 20));
   }
-}
-
-class _HomeNovelSkeletonCard extends StatelessWidget {
-  const _HomeNovelSkeletonCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AspectRatio(
-          aspectRatio: 0.7,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        _SkeletonBar(width: double.infinity, color: color),
-        const SizedBox(height: 5),
-        _SkeletonBar(width: 54, color: color),
-      ],
-    );
-  }
-}
-
-class _SkeletonBar extends StatelessWidget {
-  const _SkeletonBar({required this.width, required this.color});
-
-  final double width;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: width,
-    height: 10,
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(5),
-    ),
-  );
 }

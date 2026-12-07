@@ -3,16 +3,12 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/storage/interfaces/KeyValueStorage.dart';
-
 class AppLocalization {
   AppLocalization._(this.locale, this._translations);
 
   static final _translationCache = <String, Map<String, String>>{};
 
   static const supportedLocales = [Locale('en'), Locale('th')];
-  static const LocalizationsDelegate<AppLocalization> delegate =
-      _AppLocalizationDelegate();
 
   final Locale locale;
   final Map<String, String> _translations;
@@ -136,61 +132,3 @@ class AppLocalization {
   String get navigationSettings => _text('navigationSettings');
   String get untitledBook => _text('untitledBook');
 }
-
-class _AppLocalizationDelegate extends LocalizationsDelegate<AppLocalization> {
-  const _AppLocalizationDelegate();
-
-  @override
-  bool isSupported(Locale locale) =>
-      locale.languageCode == 'en' || locale.languageCode == 'th';
-
-  @override
-  Future<AppLocalization> load(Locale locale) => AppLocalization.load(locale);
-
-  @override
-  bool shouldReload(_AppLocalizationDelegate old) => false;
-}
-
-enum AppLanguage {
-  english('en'),
-  thai('th');
-
-  const AppLanguage(this.languageCode);
-
-  final String languageCode;
-
-  Locale get locale => Locale(languageCode);
-}
-
-class AppLanguageViewModel extends ChangeNotifier {
-  AppLanguageViewModel(this._storage);
-
-  final KeyValueStorage _storage;
-  AppLanguage _state = AppLanguage.english;
-  int _changeVersion = 0;
-
-  AppLanguage get state => _state;
-
-  Future<void> load() async {
-    final version = _changeVersion;
-    final storedCode = await _storage.readString('app.language');
-    if (version != _changeVersion) return;
-    _state = AppLanguage.values.firstWhere(
-      (language) => language.languageCode == storedCode,
-      orElse: () => AppLanguage.english,
-    );
-    notifyListeners();
-  }
-
-  Future<void> set(AppLanguage language) async {
-    _changeVersion++;
-    _state = language;
-    notifyListeners();
-    await _storage.writeString('app.language', language.languageCode);
-  }
-}
-
-const appLocalizationsDelegates = [
-  AppLocalization.delegate,
-  ...GlobalMaterialLocalizations.delegates,
-];

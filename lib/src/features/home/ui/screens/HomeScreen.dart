@@ -14,10 +14,10 @@ class HomeScreen extends StatefulWidget {
   final HomeViewModel viewModel;
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  State<HomeScreen> createState() => HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with RouteAware {
+class HomeScreenState extends State<HomeScreen> with RouteAware {
   @override
   void initState() {
     super.initState();

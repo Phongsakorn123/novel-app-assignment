@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novel_app/src/app/localization/AppLocalization.dart';
+import 'package:novel_app/src/app/localization/AppLocalizationDelegate.dart';
+import 'package:novel_app/src/app/localization/AppLanguageViewModel.dart';
 import 'package:novel_app/src/core/error/AppErrorHandler.dart';
 import 'package:novel_app/src/features/bookshelf/ui/screens/BookshelfScreen.dart';
 import 'package:novel_app/src/features/bookshelf/viewmodel/BookshelfViewModel.dart';

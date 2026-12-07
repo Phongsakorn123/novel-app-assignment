@@ -23,13 +23,15 @@ class NovelCover extends StatelessWidget {
               novel.coverUrl!,
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => _placeholder(context),
-              loadingBuilder: (context, child, progress) =>
-                  progress == null ? child : _placeholder(context),
+              frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
+                  frame != null || wasSynchronouslyLoaded
+                  ? child
+                  : _placeholder(context),
             ),
     ),
   );
   Widget _placeholder(BuildContext context) => ColoredBox(
-    color: Theme.of(context).colorScheme.secondaryContainer,
+    color: Theme.of(context).colorScheme.primaryContainer,
     child: Center(
       child: Icon(
         Icons.auto_stories,
