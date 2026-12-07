@@ -113,19 +113,10 @@ class HomeNovelResults extends StatelessWidget {
 
   Widget _footer(HomeCollection collection, AppLocalization l10n) {
     if (collection.isLoadingMore) {
-      return SliverPadding(
-        padding: const EdgeInsets.only(top: 18),
-        sliver: SliverGrid(
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 18,
-            childAspectRatio: 0.48,
-          ),
-          delegate: SliverChildBuilderDelegate(
-            (context, index) => const _HomeNovelSkeletonCard(),
-            childCount: 3,
-          ),
+      return const SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: 28),
+          child: Center(child: CircularProgressIndicator()),
         ),
       );
     }
