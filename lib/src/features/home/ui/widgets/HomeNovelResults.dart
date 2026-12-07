@@ -29,10 +29,16 @@ class HomeNovelResults extends StatelessWidget {
       return SliverMainAxisGroup(
         slivers: [
           _heading(context, l10n),
-          const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.all(48),
-              child: Center(child: CircularProgressIndicator()),
+          SliverGrid(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 18,
+              childAspectRatio: 0.48,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => const _HomeNovelSkeletonCard(),
+              childCount: 6,
             ),
           ),
         ],
@@ -105,12 +111,21 @@ class HomeNovelResults extends StatelessWidget {
         ),
       );
 
-  SliverToBoxAdapter _footer(HomeCollection collection, AppLocalization l10n) {
+  Widget _footer(HomeCollection collection, AppLocalization l10n) {
     if (collection.isLoadingMore) {
-      return const SliverToBoxAdapter(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 28),
-          child: Center(child: CircularProgressIndicator()),
+      return SliverPadding(
+        padding: const EdgeInsets.only(top: 18),
+        sliver: SliverGrid(
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 18,
+            childAspectRatio: 0.48,
+          ),
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => const _HomeNovelSkeletonCard(),
+            childCount: 3,
+          ),
         ),
       );
     }
@@ -139,4 +154,48 @@ class HomeNovelResults extends StatelessWidget {
     }
     return const SliverToBoxAdapter(child: SizedBox(height: 20));
   }
+}
+
+class _HomeNovelSkeletonCard extends StatelessWidget {
+  const _HomeNovelSkeletonCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AspectRatio(
+          aspectRatio: 0.7,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        _SkeletonBar(width: double.infinity, color: color),
+        const SizedBox(height: 5),
+        _SkeletonBar(width: 54, color: color),
+      ],
+    );
+  }
+}
+
+class _SkeletonBar extends StatelessWidget {
+  const _SkeletonBar({required this.width, required this.color});
+
+  final double width;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: 10,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(5),
+    ),
+  );
 }

@@ -70,6 +70,16 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(22, 22, 22, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Text(
+                    l10n.appTitle,
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
               if (home.collection?.isStale == true)
                 SliverToBoxAdapter(
                   child: Padding(
@@ -93,6 +103,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                   child: ContinueReadingSection(
                     shelf: widget.viewModel.continueReadingBooks,
                     progress: widget.viewModel.readingProgress,
+                    isLoading: widget.viewModel.isLoadingRecentReadings,
                   ),
                 ),
               ),

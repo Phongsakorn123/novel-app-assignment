@@ -13,10 +13,12 @@ class ContinueReadingSection extends StatelessWidget {
     super.key,
     required this.shelf,
     this.progress = const {},
+    this.isLoading = false,
   });
 
   final List<Novel> shelf;
   final Map<int, double> progress;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +42,9 @@ class ContinueReadingSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        if (shelf.isEmpty)
+        if (isLoading)
+          const _ContinueReadingSkeleton()
+        else if (shelf.isEmpty)
           const ContinueReadingEmptyCard(
             message: 'Start reading a book to see it here.',
           )
@@ -133,4 +137,72 @@ class ContinueReadingSection extends StatelessWidget {
       ],
     );
   }
+}
+
+class _ContinueReadingSkeleton extends StatelessWidget {
+  const _ContinueReadingSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
+    return SizedBox(
+      height: 94,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: 2,
+        separatorBuilder: (context, index) => const SizedBox(width: 10),
+        itemBuilder: (context, index) => Container(
+          width: 286,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(15),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 50,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surface,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const _SkeletonLine(width: 150),
+                    const SizedBox(height: 8),
+                    const _SkeletonLine(width: 96),
+                    const SizedBox(height: 12),
+                    const _SkeletonLine(width: 72, height: 4),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SkeletonLine extends StatelessWidget {
+  const _SkeletonLine({required this.width, this.height = 10});
+
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surface,
+      borderRadius: BorderRadius.circular(6),
+    ),
+  );
 }

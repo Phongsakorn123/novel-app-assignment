@@ -30,11 +30,15 @@ class HomeViewModel extends ChangeNotifier {
   HomeState _state = const HomeState();
   List<Novel> _recentlyRead = const [];
   final Map<int, double> _readingProgress = {};
+  bool _isLoadingRecentReadings = false;
+  bool _hasLoadedRecentReadings = false;
 
   HomeState get state => _state;
   List<HomeGenre> get genres => HomeGenre.values;
   List<Novel> get continueReadingBooks =>
       storage == null ? shelf : _recentlyRead;
+  bool get isLoadingRecentReadings =>
+      storage != null && _isLoadingRecentReadings && !_hasLoadedRecentReadings;
   Map<int, double> get readingProgress => Map.unmodifiable(_readingProgress);
 
   int _requestGeneration = 0;
@@ -57,6 +61,10 @@ class HomeViewModel extends ChangeNotifier {
   Future<void> loadRecentReadings() async {
     final recentReadStorage = storage;
     if (recentReadStorage == null) return;
+    if (_isLoadingRecentReadings) return;
+
+    _isLoadingRecentReadings = true;
+    if (!_hasLoadedRecentReadings && !_disposed) notifyListeners();
 
     try {
       final raw = await recentReadStorage.readString('reader.recent');
@@ -66,8 +74,7 @@ class HomeViewModel extends ChangeNotifier {
         _recentlyRead = const [];
         _readingProgress.clear();
       } else {
-        final entries = (jsonDecode(raw) as List)
-            .cast<Map<String, dynamic>>();
+        final entries = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
         final novels = <Novel>[];
         final progress = <int, double>{};
         for (final entry in entries) {
@@ -93,6 +100,9 @@ class HomeViewModel extends ChangeNotifier {
       );
       _recentlyRead = const [];
       _readingProgress.clear();
+    } finally {
+      _isLoadingRecentReadings = false;
+      _hasLoadedRecentReadings = true;
     }
 
     if (!_disposed) notifyListeners();
