@@ -219,7 +219,7 @@ void main() {
   });
 
   test(
-    'search repository caches first pages and returns them offline',
+    'search repository caches loaded pages and returns them offline',
     () async {
       final storage = MemoryStorage();
       final onlineRepository = SearchRepositoryImpl(
@@ -247,6 +247,32 @@ void main() {
       );
       expect(firstPage.nextUrl, '/books?page=2');
 
+      final nextPageRepository = SearchRepositoryImpl(
+        FakeSearchService(
+          page: const NovelPageDto(
+            results: [
+              NovelDto(
+                id: 204,
+                title: 'Emma',
+                authors: ['Jane Austen'],
+                subjects: ['Romance'],
+                languages: ['en'],
+                downloadCount: 100,
+              ),
+            ],
+            nextUrl: '/books?page=3',
+          ),
+        ),
+        storage,
+      );
+      final nextPage = await nextPageRepository.search(
+        query: 'austen',
+        topic: 'romance',
+        sort: 'popular',
+        nextUrl: firstPage.nextUrl,
+      );
+      expect(nextPage.novels.single.title, 'Emma');
+
       final offlineRepository = SearchRepositoryImpl(
         FakeSearchService(error: StateError('offline')),
         storage,
@@ -257,14 +283,17 @@ void main() {
         sort: 'popular',
       );
       expect(cachedPage.error, SearchFailure.showingCachedResults);
-      expect(cachedPage.novels.single.title, 'Pride and Prejudice');
-      expect(cachedPage.nextUrl, isNull);
+      expect(cachedPage.novels.map((novel) => novel.title), [
+        'Pride and Prejudice',
+        'Emma',
+      ]);
+      expect(cachedPage.nextUrl, '/books?page=3');
       await expectLater(
         offlineRepository.search(
           query: 'austen',
           topic: 'romance',
           sort: 'popular',
-          nextUrl: firstPage.nextUrl,
+          nextUrl: cachedPage.nextUrl,
         ),
         throwsA(isA<StateError>()),
       );
@@ -529,6 +558,19 @@ void main() {
       find.text('Type to search thousands of public domain books.'),
       findsNothing,
     );
+
+    await pumpResults(
+      const SearchState(
+        hasSearched: true,
+        error: SearchFailure.showingCachedResults,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No books found.'), findsOneWidget);
+    expect(
+      find.text('Showing saved results. This list may be out of date.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('search loads default filters on first activation only', (
@@ -599,6 +641,20 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
     await pumpResults(
+      SearchState(
+        items: [book],
+        hasSearched: true,
+        error: SearchFailure.showingCachedResults,
+      ),
+    );
+    expect(
+      find.text('Showing saved results. This list may be out of date.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Try again'));
+    expect(retries, 1);
+
+    await pumpResults(
       const SearchState(hasSearched: true, error: SearchFailure.unavailable),
     );
     expect(
@@ -606,13 +662,13 @@ void main() {
       findsOneWidget,
     );
     await tester.tap(find.text('Try again'));
-    expect(retries, 1);
+    expect(retries, 2);
   });
 
   testWidgets('home screen shows popular books and genre controls', (
     tester,
   ) async {
-    final useCase = FakePopularNovelsUseCase(book);
+    final useCase = FakePopularNovelsUseCase(book, isStale: true);
     final viewModel = HomeViewModel(
       useCase,
       AppErrorHandler(MemoryAppLogger()),
@@ -630,6 +686,10 @@ void main() {
     expect(find.text('PAPERTRAIL'), findsNothing);
     expect(find.text('Popular'), findsOneWidget);
     expect(find.text('Pride and Prejudice'), findsOneWidget);
+    expect(
+      find.text('Showing saved books. This list may be out of date.'),
+      findsOneWidget,
+    );
     expect(find.text('Romance'), findsOneWidget);
     await tester.tap(find.widgetWithText(ChoiceChip, 'Mystery'));
     await tester.pumpAndSettle();

@@ -98,7 +98,10 @@ class SearchViewModel extends ChangeNotifier {
   }
 
   void retry() {
-    final canRetryMore = _state.items.isNotEmpty && _state.nextUrl != null;
+    final canRetryMore =
+        _state.error == SearchFailure.unavailable &&
+        _state.items.isNotEmpty &&
+        _state.nextUrl != null;
     unawaited(search(more: canRetryMore));
   }
 

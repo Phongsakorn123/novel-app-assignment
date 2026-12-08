@@ -14,11 +14,37 @@ class SearchResults {
   List<Widget> build(BuildContext context) {
     final l10n = AppLocalization.of(context)!;
     return [
+      if (state.error == SearchFailure.showingCachedResults)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+            child: Material(
+              color: Theme.of(context).colorScheme.secondaryContainer,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(l10n.showingCachedResults)),
+                    TextButton(onPressed: onRetry, child: Text(l10n.retry)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       if (state.error == SearchFailure.unavailable)
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.all(20),
-            child: Text(l10n.searchFailure),
+            child: Column(
+              children: [
+                Text(l10n.searchFailure, textAlign: TextAlign.center),
+                TextButton(onPressed: onRetry, child: Text(l10n.retry)),
+              ],
+            ),
           ),
         ),
       if (state.items.isEmpty && state.loading)
@@ -30,7 +56,10 @@ class SearchResults {
             ),
           ),
         ),
-      if (state.items.isEmpty && !state.loading && state.error == null)
+      if (state.items.isEmpty &&
+          !state.loading &&
+          (state.error == null ||
+              state.error == SearchFailure.showingCachedResults))
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.all(24),

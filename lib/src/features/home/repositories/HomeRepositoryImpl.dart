@@ -91,7 +91,6 @@ class HomeRepositoryImpl implements HomeRepository {
       final String? nextUrl;
       final bool paginationKnown;
       if (decoded is List) {
-        // Older app versions cached novels only, without the API cursor.
         rawNovels = decoded;
         nextUrl = null;
         paginationKnown = false;

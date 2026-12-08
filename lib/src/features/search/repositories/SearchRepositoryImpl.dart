@@ -38,7 +38,8 @@ class SearchRepositoryImpl implements SearchRepository {
       final cached = await _getCached(query: query, topic: topic, sort: sort);
       if (cached == null) Error.throwWithStackTrace(error, stackTrace);
       return SearchPageModel(
-        novels: cached,
+        novels: cached.novels,
+        nextUrl: cached.nextUrl,
         error: SearchFailure.showingCachedResults,
       );
     }
@@ -46,13 +47,30 @@ class SearchRepositoryImpl implements SearchRepository {
     final novels = page.results
         .map(NovelMapper.toEntity)
         .toList(growable: false);
-    if (nextUrl == null) {
-      await _cache(query: query, topic: topic, sort: sort, novels: novels);
-    }
+    final cached = nextUrl == null
+        ? null
+        : await _getCached(query: query, topic: topic, sort: sort);
+    await _cache(
+      query: query,
+      topic: topic,
+      sort: sort,
+      novels: nextUrl == null
+          ? novels
+          : _merge(cached?.novels ?? const [], novels),
+      nextUrl: page.nextUrl,
+    );
     return SearchPageModel(novels: novels, nextUrl: page.nextUrl);
   }
 
-  Future<List<Novel>?> _getCached({
+  List<Novel> _merge(List<Novel> current, List<Novel> incoming) {
+    final byId = <int, Novel>{for (final novel in current) novel.id: novel};
+    for (final novel in incoming) {
+      byId[novel.id] = novel;
+    }
+    return byId.values.toList(growable: false);
+  }
+
+  Future<SearchPageModel?> _getCached({
     required String query,
     String? topic,
     required String sort,
@@ -60,13 +78,28 @@ class SearchRepositoryImpl implements SearchRepository {
     final json = await _storage.readString(_cacheKey(query, topic, sort));
     if (json == null) return null;
     try {
-      return (jsonDecode(json) as List)
+      final decoded = jsonDecode(json);
+      final List rawNovels;
+      final String? nextUrl;
+      if (decoded is List) {
+        rawNovels = decoded;
+        nextUrl = null;
+      } else if (decoded is Map && decoded['novels'] is List) {
+        rawNovels = decoded['novels'] as List;
+        nextUrl = decoded['nextUrl'] as String?;
+      } else {
+        return null;
+      }
+      final novels = rawNovels
           .whereType<Map>()
           .map(
             (item) => NovelStorageMapper.fromMap(item.cast<String, Object?>()),
           )
           .toList(growable: false);
+      return SearchPageModel(novels: novels, nextUrl: nextUrl);
     } on FormatException {
+      return null;
+    } on TypeError {
       return null;
     }
   }
@@ -76,8 +109,12 @@ class SearchRepositoryImpl implements SearchRepository {
     String? topic,
     required String sort,
     required List<Novel> novels,
+    required String? nextUrl,
   }) => _storage.writeString(
     _cacheKey(query, topic, sort),
-    jsonEncode(novels.map(NovelStorageMapper.toMap).toList()),
+    jsonEncode({
+      'novels': novels.map(NovelStorageMapper.toMap).toList(),
+      'nextUrl': nextUrl,
+    }),
   );
 }

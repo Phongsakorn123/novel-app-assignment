@@ -1,68 +1,84 @@
 # Papertrail
 
-Papertrail is a Flutter novel reader for public-domain books from Project Gutenberg using Gutendex. It keeps browsing, searching, saved books, and reading in one app.
+Papertrail is a Flutter app for browsing and reading public-domain books from Project Gutenberg. It gets book details and text-file links from [Gutendex](https://gutendex.com/); no API key is needed.
 
-## Run the app
+## What it does
 
-Requirements: Flutter 3.50.1 / Dart 3.14.0, plus an iOS Simulator or Android emulator.
+- Browse popular books by genre and pick up where you left off.
+- Search by title, author, or subject. Search waits briefly while you type, supports filters and sorting, and loads more results as you scroll.
+- Open a book by its ID, view its details, and save it to your bookshelf.
+- Read by chapter, use the table of contents, change text size, and switch to night mode.
+- Keep saved books, reading chapters, and reader preferences between app launches.
+- Reopen downloaded book text without a network connection. Home and Search also fall back to cached lists when a request fails and label them as possibly out of date.
+- Choose light, dark, or system appearance and English or Thai. The reader respects the system text-size setting.
+
+## Run it
+
+This project uses Flutter 3.50.1 and Dart 3.14.0. Use an Android device/emulator or an iOS device/Simulator.
 
 ```sh
 flutter pub get
 flutter run
 ```
 
-The default build loads `env/.env.dev`. To use the production configuration, pass `--dart-define=APP_ENV=prod`. These files only contain non-secret API base URL and timeout settings. Copy the values from `.env.example` when setting up a local configuration.
-
-## Verify
+By default, the app loads `env/.env.dev`. To use `env/.env.prod`, run:
 
 ```sh
-dart format lib test
+flutter run --dart-define=APP_ENV=prod
+```
+
+The environment files contain the Gutendex URL and request timeouts, not secrets. `.env.example` lists the available settings.
+
+## Run the checks
+
+```sh
+dart format --output=none --set-exit-if-changed lib test
 flutter analyze
 flutter test
+```
+
+The tests use fakes and local storage, so they do not call the live API. They cover data mapping, repository caching, state changes and stale search responses, offline reader text, chapter splitting, and widgets for Home, Search, Bookshelf, and Settings.
+
+To build for the iOS Simulator on macOS:
+
+```sh
 flutter build ios --simulator --no-codesign
 ```
 
-Tests use fakes and do not call Gutendex. They cover DTO mapping and storage conversion, Home and Search repository caching, chapter splitting, stale-search protection, and Home/Bookshelf widget rendering.
+## How the code is organized
 
-## Source layout
-
-All app implementation code lives in `lib/src/`; `lib/main.dart` loads the environment, creates the app dependencies, and starts `NovelApp`.
+App code is under `lib/src/`; `lib/main.dart` loads the environment and starts the app.
 
 ```text
 lib/src/
-  app/       App root, GoRouter, manual dependency composition, themes and localization
-  core/      Dio client, network errors/connectivity, logging, key-value/file storage
-  shared/    Novel domain entity, API DTOs, mappers, reusable cover and tile widgets
+  app/       App setup, dependency wiring, routes, themes, localization
+  core/      Networking, errors, logging, connectivity, storage
+  shared/    Novel entity, API/storage mapping, shared widgets
   features/
-    home/          popular books, genre selection, cached fallback
-    search/        debounced query, topic and sort filters, stale request guard, pagination
-    novel_detail/  API detail and add/remove bookshelf actions
-    bookshelf/     persisted saved book list
-    reader/        cached text download, chapter table of contents, progress and reading controls
-    settings/      persisted appearance and language selection
+    home/          Popular books and continue reading
+    search/        Search, filters, sorting, pagination
+    novel_detail/  Book details and bookshelf actions
+    bookshelf/     Saved books
+    reader/        Text caching, chapters, progress, reader settings
+    settings/      Appearance and language
+test/              Unit and widget tests
 ```
 
-Each feature separates its main screens in `ui/screens/` from supporting widgets in `ui/widgets/`. ViewModels own mutable feature state with `ChangeNotifier`; screens listen with `ListenableBuilder` and receive use cases or shared ViewModels through their constructors.
-Feature-wide enums and configuration values live in each feature's `consts/` folder.
+Each feature keeps its UI, ViewModel, use case, repository, and service code separate. ViewModels use `ChangeNotifier`; screens listen with `ListenableBuilder`. `AppDependencies` wires the real implementations, while the repository and service interfaces let tests substitute fakes.
 
-English and Thai translations live in `lib/l10n/`; `AppLocalization.dart` loads the selected language and manages the persisted language choice.
+## A few implementation choices
 
-Feature data services have interfaces and implementations. Repositories map DTOs into shared domain entities and hide storage formats. Use cases are exposed to ViewModels through interfaces. `AppDependencies` composes concrete implementations and injects them through constructors, so tests can replace them with fakes. Dio is shared across features and uses centralized timeouts and error mapping.
+- `go_router` handles navigation and direct routes such as `/book/1342`.
+- `dio` is the shared HTTP client. It centralizes timeouts and error handling and reports download progress to the reader.
+- `shared_preferences` stores small values such as saved books and preferences. `path_provider` provides a location for downloaded book text.
+- `flutter_dotenv` loads the API URL and timeout settings for the selected environment.
+- Chapter indexing and text extraction use Flutter's `compute` so large books do not hold up the UI.
+- State uses Flutter's `ChangeNotifier` rather than an additional state-management package; dependencies are wired manually instead of using code generation.
 
-## Behavior and known limits
+## Not included
 
-- Gutendex supplies metadata, cover URLs, and public-domain text files. Some books have no readable text or cover; the UI shows a fallback and explains when reading is unavailable.
-- Home and Search cache their last successful results. Home identifies a cached list as possibly out of date when a refresh fails.
-- Saved book metadata and reading positions persist across app launches. Opening a book downloads and caches its text under app-private documents storage so that it can be reopened offline.
-- Reader chapter detection recognizes headings beginning with “Chapter” and Roman, Arabic, or written number labels. If no headings are found, it groups paragraphs into manageable sections. Chapter splitting runs in a background isolate.
-- Font size and night reading mode persist. The reader also respects the platform text scaling setting.
-- Search uses a 350 ms debounce, ignores stale responses, and follows Gutendex's `next` URL when the list approaches its end.
-- There is no account, cloud sync, annotation, or cross-device text transfer.
-
-## Dependencies
-
-- Flutter `ChangeNotifier` and `ListenableBuilder` for state updates; app dependencies are composed manually.
-- `go_router` for deep links, including `/book/:id`.
-- `dio` for the shared HTTP client and timeouts.
-- `shared_preferences` for small persistent state, `path_provider` for cached book text.
-- `connectivity_plus` for connectivity status and `flutter_dotenv` for environment configuration.
+- Text is cached after its first successful download. A book that has never been opened, or has no readable text URL, is not available offline.
+- Cover images are loaded from their remote URLs and are not saved locally.
+- The reader saves the current chapter, but not the exact scroll position within that chapter.
+- There are no accounts, cloud sync, annotations, or cross-device progress.
+- There is no separate online/offline indicator; the app relies on request errors and cached results.

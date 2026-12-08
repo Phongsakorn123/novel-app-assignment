@@ -67,6 +67,7 @@ class HomeNovelResults extends StatelessWidget {
       return SliverMainAxisGroup(
         slivers: [
           _heading(context, l10n),
+          if (collection.isStale) _staleNotice(context, l10n),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 36),
@@ -83,6 +84,7 @@ class HomeNovelResults extends StatelessWidget {
     return SliverMainAxisGroup(
       slivers: [
         _heading(context, l10n),
+        if (collection.isStale) _staleNotice(context, l10n),
         SliverGrid(
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 3,
@@ -99,6 +101,27 @@ class HomeNovelResults extends StatelessWidget {
       ],
     );
   }
+
+  SliverToBoxAdapter _staleNotice(BuildContext context, AppLocalization l10n) =>
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Material(
+            color: Theme.of(context).colorScheme.secondaryContainer,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  const Icon(Icons.info_outline),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(l10n.staleBooksNotice)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 
   SliverToBoxAdapter _heading(BuildContext context, AppLocalization l10n) =>
       SliverToBoxAdapter(
